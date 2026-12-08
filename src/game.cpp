@@ -2,6 +2,7 @@
 
 namespace game
 {
+void show(const Entity& e);
 namespace
 {
 constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull;
@@ -229,7 +230,11 @@ void releaseModel(uint64_t key)
 bool createPed(uint64_t key, Vector3 at, float heading, Ped* out)
 {
   *out = Ped{};
-  return spawnPed(key, at, heading, out) && out->valid() && exists(*out);
+  if (!spawnPed(key, at, heading, out) || !out->valid() || !exists(*out))
+    return false;
+  // Peds made through ViceHook start out invisible.
+  show(*out);
+  return true;
 }
 
 void setInvincible(const Entity& e, bool on)
@@ -245,6 +250,16 @@ void setHeading(const Entity& e, float h)
 void teleport(const Entity& e, Vector3 at)
 {
   ENTITY::SET_ENTITY_COORDS(e, at, FALSE, FALSE, FALSE, FALSE, -1.0f);
+}
+
+void show(const Entity& e)
+{
+  ENTITY::SET_ENTITY_VISIBLE(e, TRUE);
+}
+
+bool visible(const Entity& e)
+{
+  return ENTITY::IS_ENTITY_VISIBLE(e) != FALSE;
 }
 
 void hide(const Ped& p, bool hidden)

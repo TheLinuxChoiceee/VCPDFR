@@ -34,7 +34,7 @@ constexpr int kCount = int(sizeof(kOptions) / sizeof(kOptions[0]));
 volatile uint64_t* g_slots = nullptr;
 Ped g_original, g_officer;
 Vector3 g_home;
-double g_deadSince = 0;
+double g_deadSince = 0, g_showUntil = 0;
 bool g_adopted = false;
 
 void store()
@@ -65,6 +65,7 @@ void adopt()
   g_officer.b = g_slots[3];
   const uint32_t bits[3] = {uint32_t(g_slots[4]), uint32_t(g_slots[5]), uint32_t(g_slots[6])};
   memcpy(&g_home, bits, sizeof(bits));
+  g_showUntil = core::now() + 5.0;
   core::log("uniform: picked up from an earlier copy (character %s, uniform %s)", game::ref(g_original).c_str(),
             game::ref(g_officer).c_str());
 }
@@ -136,9 +137,11 @@ bool put(int index)
   game::setHeading(officer, h);
   g_original = original;
   g_officer = officer;
+  game::show(officer);
   g_home = at;
+  g_showUntil = core::now() + 5.0;
   store();
-  core::log("uniform: now wearing %s", o.model);
+  core::log("uniform: now wearing %s (visible %d)", o.model, game::visible(officer) ? 1 : 0);
   return true;
 }
 
@@ -160,6 +163,7 @@ void takeOff()
   game::teleport(g_original, at);
   game::setHeading(g_original, h);
   game::hide(g_original, false);
+  game::show(g_original);
   if (playing && !game::takeControl(g_original))
   {
     core::log("uniform: the game did not hand your character back");
@@ -196,6 +200,8 @@ void tick(double now)
     forget();
     return;
   }
+  if (now < g_showUntil && !game::visible(cur))
+    game::show(cur);
   if (game::dead(cur))
   {
     if (g_deadSince == 0)

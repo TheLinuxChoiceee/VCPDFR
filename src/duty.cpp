@@ -80,6 +80,8 @@ void keepSergeant(Station& s, double now)
   {
     if (now >= s.nextTask)
     {
+      if (!game::visible(s.sergeant))
+        game::show(s.sergeant);
       game::standStill(s.sergeant, -1);
       s.nextTask = now + 10.0;
     }
