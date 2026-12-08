@@ -248,8 +248,6 @@ struct Slot
 const Slot kLoadout[] = {
     {"pistol", {0x7F0243FEu, 0xBA5C92A6u}},
     {"baton", {0x304358EDu, 0}},
-    {"pump shotgun", {0xF802B279u, 0x015ED820u}},
-    {"carbine rifle", {0xB4CEB6BDu, 0}},
 };
 }
 

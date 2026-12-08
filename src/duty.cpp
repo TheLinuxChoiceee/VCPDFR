@@ -20,7 +20,7 @@ struct Station
   int blip = 0, mapBlip = 0;
   Ped sergeant;
   double nextSpawn = 0, nextTask = 0;
-  bool loggedTurn = false;
+  bool facing = false;
 };
 const char* const kSergeantModel = "s_m_x_vc_policedispatch_00";
 Station g_stations[] = {
@@ -88,25 +88,21 @@ void keepSergeant(Station& s, double now)
     const Ped self = game::me();
     if (game::distTo(s.sergeant) < 10.f)
     {
-      // You are close: he drops the clipboard and turns to you.
-      const Vector3 sp = game::pos(s.sergeant), me = game::pos(self);
-      float want = std::atan2(-(me.x - sp.x), me.y - sp.y) * 57.29578f;
-      if (want < 0.f)
-        want += 360.f;
-      const float diff = std::fmod(want - game::heading(s.sergeant) + 540.f, 360.f) - 180.f;
-      if (std::fabs(diff) > 20.f)
+      // You are close: he drops the clipboard and keeps turning to you. The heading the game reports
+      // for him does not match what he shows, so the turn task is renewed without checking it.
+      if (!s.facing)
       {
-        if (game::inScenario(s.sergeant))
-          game::clearTasks(s.sergeant, true);
-        game::turnToFace(s.sergeant, self);
-        if (!s.loggedTurn)
-        {
-          core::log("sergeant turning: heading %.0f, wants %.0f", game::heading(s.sergeant), want);
-          s.loggedTurn = true;
-        }
+        game::clearTasks(s.sergeant, true);
+        s.facing = true;
       }
+      game::turnToFace(s.sergeant, self);
+      const Vector3 sp = game::pos(s.sergeant), me = game::pos(self);
+      core::log("sergeant faces you: heading %.0f, towards you %.0f", game::heading(s.sergeant),
+                std::atan2(-(me.x - sp.x), me.y - sp.y) * 57.29578f);
+      s.nextTask = now + 3.0;
       return;
     }
+    s.facing = false;
     if (!game::inScenario(s.sergeant))
       game::scenario(s.sergeant, game::scene::kClipboard);
     s.nextTask = now + 5.0;

@@ -375,7 +375,7 @@ void scenario(const Ped& p, uint32_t hash)
 
 void turnToFace(const Ped& p, const Entity& target)
 {
-  TASK::TASK_TURN_PED_TO_FACE_ENTITY(p, target, 1500, 0.f, 0.f, 0.f);
+  TASK::TASK_TURN_PED_TO_FACE_ENTITY(p, target, -1, 0.f, 0.f, 0.f);
 }
 
 bool inScenario(const Ped& p)
