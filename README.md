@@ -58,5 +58,5 @@ The output is `build\VCPDFR.asi`. The ViceHook SDK is included in `sdk\vicehook`
 
 ## License
 
-MIT, see `LICENSE`. The ViceHook SDK in `sdk\vicehook` keeps its own license (MIT, with the native
+Copyright (c) 2026 TheLinuxChoice. GNU General Public License v3.0, see `LICENSE`. The ViceHook SDK in `sdk\vicehook` keeps its own license (MIT, with the native
 database under CC BY 4.0, see `sdk\vicehook\NOTICE.md`).
