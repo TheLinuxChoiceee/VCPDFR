@@ -166,6 +166,12 @@ void book(const Ped& p)
 }
 }
 
+void bookAll()
+{
+  for (const Ped& p : custody())
+    book(p);
+}
+
 bool known(const Ped& p)
 {
   return find(p) != nullptr;
@@ -397,11 +403,15 @@ void openFor(const Ped& target)
                     if (Contact* cc = find(p))
                       cc->nextTask = core::now() + 3.0;
                   }));
-                items.push_back(ui::action("Book suspect", "Hand the suspect over for transport to the station.",
-                                           [p] {
-                                             book(p);
-                                             ui::pop();
-                                           }));
+                if (duty::canBook())
+                  items.push_back(ui::action("Book suspect", "Hand the suspect over at the station.", [p] {
+                    book(p);
+                    ui::pop();
+                  }));
+                else
+                  items.push_back(ui::info("Book suspect", [] {
+                    return "drive to " + duty::stationName() + " (" + duty::stationDistance() + ")";
+                  }));
                 items.push_back(ui::action("Release", "Remove the handcuffs and let the person go.", [p] {
                   release(p, false);
                   ui::pop();

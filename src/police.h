@@ -31,6 +31,8 @@ void clockIn();
 void blipTest();
 void clockOut();
 bool atStation();
+// Close enough to the nearest station to book suspects (booking_range in vcpdfr.ini, default 80 m).
+bool canBook();
 std::string stationName();
 std::string stationDistance();
 std::string shiftTime();
@@ -68,6 +70,7 @@ void release(const Ped& p, bool cited);
 void arrest(const Ped& p);
 int custodyCount();
 std::vector<Ped> custody();
+void bookAll();
 Ped interactionTarget();
 void openFor(const Ped& p);
 void tick(double now);

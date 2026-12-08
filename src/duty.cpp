@@ -9,6 +9,7 @@ namespace
 {
 bool g_on = false;
 std::string g_mapStyle = "blip_style_friendly";
+float g_bookingRange = 80.f;
 double g_shiftStart = 0, g_nextWanted = 0;
 Stats g_career, g_shift;
 
@@ -135,6 +136,7 @@ void load()
   ini.load(iniPath());
   ui::setMenuKey(ini.geti("menu_key", VK_F5));
   g_mapStyle = ini.get("station_map_style", "blip_style_friendly");
+  g_bookingRange = (std::max)(10.f, float(ini.geti("booking_range", 80)));
   autoCallouts = ini.geti("auto_callouts", 1) != 0;
   calloutMinutes = std::max(1, std::min(30, ini.geti("callout_minutes", 3)));
   g_career.arrests = ini.geti("career_arrests", 0);
@@ -198,6 +200,12 @@ bool atStation()
 {
   float d = 0;
   return nearest(&d) && d <= kLockerRange && !game::inVehicle(game::me());
+}
+
+bool canBook()
+{
+  float d = 0;
+  return nearest(&d) && d <= g_bookingRange;
 }
 
 std::string stationName()

@@ -160,6 +160,11 @@ void buildRoot(ui::Items& items)
   if (contacts::custodyCount() > 0)
     items.push_back(ui::link(core::fmt("In custody (%d)", contacts::custodyCount()),
                              "Suspects you have arrested.", openCustodyList));
+  if (contacts::custodyCount() > 0 && duty::canBook())
+    items.push_back(ui::action(core::fmt("Book all suspects (%d)", contacts::custodyCount()),
+                               "Hand everyone in custody over at the station.", [] {
+                                 contacts::bookAll();
+                               }));
   if (backup::count() < 3)
     items.push_back(ui::action("Request backup", "Nearby officers join you and help with hostile suspects.", [] {
       backup::request();
@@ -191,6 +196,12 @@ void drawHud()
   const int held = contacts::custodyCount(), units = backup::count();
   if (held || units)
     lines.push_back({core::fmt("Custody: %d   Backup: %d", held, units), ui::kGrey});
+  if (held)
+    lines.push_back(duty::canBook()
+                        ? std::make_pair(std::string("At the station: book suspects in the menu (F5)"), ui::kGreen)
+                        : std::make_pair(core::fmt("Take suspects to %s (%s)", duty::stationName().c_str(),
+                                                   duty::stationDistance().c_str()),
+                                         ui::kAmber));
   ui::panel(-1.f, 0.012f, 0.22f, lines, 0.018f);
 }
 
