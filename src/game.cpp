@@ -253,9 +253,6 @@ uint64_t vehicleLook(const Vehicle& v)
   for (int i = 0; i <= 20; ++i)
     if (VEHICLE::IS_VEHICLE_EXTRA_TURNED_ON(v, i))
       look |= 1ull << i;
-  alignas(16) int64_t c1 = 0, c2 = 0;
-  VEHICLE::GET_VEHICLE_COLOURS(v, reinterpret_cast<Any>(&c1), reinterpret_cast<Any>(&c2));
-  look |= (uint64_t(uint16_t(c1)) << 32) | (uint64_t(uint16_t(c2)) << 48);
   return look;
 }
 
