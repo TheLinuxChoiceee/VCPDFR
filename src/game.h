@@ -29,6 +29,8 @@ uint64_t modelKey(const char* name);
 bool loadModel(uint64_t key, int timeoutMs);
 void releaseModel(uint64_t key);
 bool createPed(uint64_t key, Vector3 at, float heading, Ped* out);
+bool createVehicle(uint64_t key, Vector3 at, float heading, Vehicle* out);
+bool removeVehicle(Vehicle& v);
 void setInvincible(const Entity& e, bool on);
 void setHeading(const Entity& e, float h);
 void teleport(const Entity& e, Vector3 at);

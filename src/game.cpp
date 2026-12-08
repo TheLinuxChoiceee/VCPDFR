@@ -237,6 +237,32 @@ bool createPed(uint64_t key, Vector3 at, float heading, Ped* out)
   return true;
 }
 
+bool createVehicle(uint64_t key, Vector3 at, float heading, Vehicle* out)
+{
+  *out = Vehicle{};
+  if (!spawnVehicle(key, at, heading, out) || !out->valid() || !exists(*out))
+    return false;
+  show(*out);
+  VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(*out, FALSE, 0, FALSE);
+  return true;
+}
+
+bool removeVehicle(Vehicle& v)
+{
+  if (!exists(v))
+  {
+    v = Vehicle{};
+    return true;
+  }
+  ENTITY::SET_ENTITY_AS_MISSION_ENTITY(v, TRUE, TRUE);
+  alignas(16) Entity cell = v;
+  VEHICLE::DELETE_VEHICLE(reinterpret_cast<Any>(&cell));
+  const bool gone = !ENTITY::DOES_ENTITY_EXIST(v);
+  if (gone)
+    v = Vehicle{};
+  return gone;
+}
+
 void setInvincible(const Entity& e, bool on)
 {
   ENTITY::SET_ENTITY_INVINCIBLE(e, on ? TRUE : FALSE);

@@ -103,6 +103,15 @@ void tick(double now);
 ui::Page picker(std::function<void()> done);
 }
 
+namespace motorpool
+{
+void load();
+void tick(double now);
+void shutdown();
+void useCurrentVehicle();
+int modelCount();
+}
+
 namespace armory
 {
 // Gives the duty loadout through the game's inventory; returns how many weapons were given.

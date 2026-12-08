@@ -40,6 +40,7 @@ void shutdownWorld()
   if (duty::on())
     duty::set(false);
   duty::shutdown();
+  motorpool::shutdown();
 }
 
 void openCustodyList()
@@ -111,6 +112,10 @@ void openSettings()
                     return ui::keyName(ui::menuKey());
                   },
                   "Change menu_key in mods\\vcpdfr\\vcpdfr.ini (a Windows virtual-key code)."));
+              items.push_back(ui::action(core::fmt("Use this vehicle as patrol car (%d on file)", motorpool::modelCount()),
+                                         "The motor pool hands out cars of this model.", [] {
+                                           motorpool::useCurrentVehicle();
+                                         }));
               items.push_back(ui::action("Blip style test", "Temporary: shows every known blip style east of the station.",
                                          [] {
                                            duty::blipTest();
@@ -238,6 +243,7 @@ void scriptMain()
       running = true;
       game::removeLeftoverBlips();
       duty::load();
+      motorpool::load();
       ui::open({"Main", buildRoot});
       ui::close();
       core::log("v%s ready (game %u, ViceHook %06X): %s opens the menu", VCPDFR_VERSION, getGameVersion(),
@@ -251,6 +257,7 @@ void scriptMain()
     {
       uniform::tick(now);
       duty::tick(now);
+      motorpool::tick(now);
       contacts::tick(now);
       callouts::tick(now);
       backup::tick(now);
