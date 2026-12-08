@@ -14,7 +14,7 @@ struct Level
 };
 std::vector<Level> g_stack;
 bool g_open = false;
-int g_menuKey = VK_F4;
+int g_menuKey = VK_F5;
 
 constexpr float kX = 0.015f, kY = 0.22f, kW = 0.235f;
 constexpr float kHeaderH = 0.060f, kSubH = 0.030f, kRowH = 0.031f;

@@ -31,18 +31,18 @@ VCPDFR creates `mods\vcpdfr\` for its settings (`vcpdfr.ini`) and log (`vcpdfr.l
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
-| Open / close the police menu | **F4** | **RB + D-pad right** |
+| Open / close the police menu | **F5** | **RB + D-pad right** |
 | Move | Arrow keys or Num 8 / Num 2 | D-pad up / down |
 | Change a value | Arrow left / right | D-pad left / right |
 | Select | Enter or Num 5 | A |
 | Back | Backspace or Num 0 | B |
 
 The menu key can be changed with `menu_key` in `mods\vcpdfr\vcpdfr.ini` (a Windows virtual-key
-code, for example `115` for F4).
+code, for example `116` for F5).
 
 ## Playing
 
-1. Open the menu with **F4** and choose **Go on duty**.
+1. Open the menu with **F5** and choose **Go on duty**.
 2. Wait for dispatch, or choose **Request a callout**. When a call comes in, open the menu and
    choose **Respond**. The suspect is marked on the map.
 3. To talk to someone, face them (or aim at them, or drive behind their car) and choose

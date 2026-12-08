@@ -21,7 +21,7 @@ void load()
 {
   core::Ini ini;
   ini.load(iniPath());
-  ui::setMenuKey(ini.geti("menu_key", VK_F4));
+  ui::setMenuKey(ini.geti("menu_key", VK_F5));
   autoCallouts = ini.geti("auto_callouts", 1) != 0;
   calloutMinutes = std::max(1, std::min(30, ini.geti("callout_minutes", 3)));
   g_career.arrests = ini.geti("career_arrests", 0);
