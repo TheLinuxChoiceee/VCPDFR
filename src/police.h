@@ -109,6 +109,7 @@ void load();
 void tick(double now);
 void shutdown();
 void useCurrentVehicle();
+void forgetModels();
 int modelCount();
 }
 

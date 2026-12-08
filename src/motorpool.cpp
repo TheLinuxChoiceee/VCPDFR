@@ -1,6 +1,6 @@
 // Motor pool: an officer outside the station hands out a patrol car while you are on duty.
-// GTA VI's police car model names are not known, so the mod learns them: from police cars driven
-// past you by officers, or from the car you sit in (menu: Settings, Use this vehicle as patrol car).
+// GTA VI's police car model names are not known, so you show the mod one: sit in a police car and
+// pick Settings, Use this vehicle as patrol car.
 #include "police.h"
 
 namespace motorpool
@@ -15,7 +15,7 @@ Vector3 g_carAt{-2610.3f, -3537.4f, 9.3f};
 float g_carHeading = 0.f;
 Ped g_clerk;
 Vehicle g_car;
-double g_nextSpawn = 0, g_nextTask = 0, g_nextLearn = 0;
+double g_nextSpawn = 0, g_nextTask = 0;
 bool g_facing = false;
 std::vector<uint64_t> g_models;
 
@@ -43,20 +43,6 @@ bool addModel(uint64_t m, const char* how)
   saveModels();
   core::log("motor pool: learned patrol car model %016llX (%s)", (unsigned long long)m, how);
   return true;
-}
-
-// Police cars driven by officers near you teach the motor pool their models.
-void learn(double now)
-{
-  if (now < g_nextLearn || g_models.size() >= 8)
-    return;
-  g_nextLearn = now + 4.0;
-  for (const Vehicle& v : game::nearbyVehicles(150.f, 32))
-  {
-    const Ped d = game::driverOf(v);
-    if (game::exists(d) && !game::isPlayer(d) && game::isCop(d))
-      addModel(game::model(v), "driven by an officer");
-  }
 }
 
 void keepClerk(double now)
@@ -124,7 +110,7 @@ void issueCar()
   if (g_models.empty())
   {
     core::notify("Motor pool: no patrol car on file yet. Sit in a police car and pick Settings > Use this vehicle "
-                 "as patrol car, or drive past a police car on patrol.");
+                 "as patrol car.");
     return;
   }
   if (carInUse())
@@ -189,6 +175,13 @@ void useCurrentVehicle()
     core::notify("Motor pool: this vehicle is already on file (or the list is full).");
 }
 
+void forgetModels()
+{
+  g_models.clear();
+  saveModels();
+  core::notify("Motor pool: patrol car list cleared.");
+}
+
 int modelCount()
 {
   return int(g_models.size());
@@ -196,7 +189,6 @@ int modelCount()
 
 void tick(double now)
 {
-  learn(now);
   keepClerk(now);
   if (!game::exists(g_clerk) || game::dead(g_clerk) || game::inVehicle(game::me()) ||
       game::distTo(g_clerk) > kRange)

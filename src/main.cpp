@@ -116,6 +116,10 @@ void openSettings()
                                          "The motor pool hands out cars of this model.", [] {
                                            motorpool::useCurrentVehicle();
                                          }));
+              if (motorpool::modelCount() > 0)
+                items.push_back(ui::action("Forget patrol cars", "Clear the motor pool's list of car models.", [] {
+                  motorpool::forgetModels();
+                }));
               items.push_back(ui::action("Blip style test", "Temporary: shows every known blip style east of the station.",
                                          [] {
                                            duty::blipTest();
