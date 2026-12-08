@@ -242,6 +242,33 @@ void setHeading(const Entity& e, float h)
   ENTITY::SET_ENTITY_HEADING(e, h);
 }
 
+void teleport(const Entity& e, Vector3 at)
+{
+  ENTITY::SET_ENTITY_COORDS(e, at, FALSE, FALSE, FALSE, FALSE, -1.0f);
+}
+
+void hide(const Ped& p, bool hidden)
+{
+  ENTITY::SET_ENTITY_VISIBLE(p, hidden ? FALSE : TRUE);
+  ENTITY::SET_ENTITY_COLLISION(p, hidden ? FALSE : TRUE, hidden ? FALSE : TRUE, FALSE);
+  ENTITY::FREEZE_ENTITY_POSITION(p, hidden ? TRUE : FALSE);
+  ENTITY::SET_ENTITY_INVINCIBLE(p, hidden ? TRUE : FALSE);
+}
+
+// Hands the player over to another ped and waits until the game reports it.
+bool takeControl(const Ped& p)
+{
+  constexpr uint64_t kChangePlayerPed = 0x0AB768C90340657Cull;
+  vh::invoke<uint64_t>(kChangePlayerPed, playerId(), p, TRUE, FALSE, FALSE);
+  for (int i = 0; i < 30; ++i)
+  {
+    if (me() == p)
+      return true;
+    WAIT(50);
+  }
+  return me() == p;
+}
+
 void keep(const Entity& e)
 {
   if (exists(e))

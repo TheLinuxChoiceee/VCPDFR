@@ -27,6 +27,8 @@ bool on();
 void set(bool on);
 void tick(double now);
 void shutdown();
+void clockIn();
+void clockOut();
 bool atStation();
 std::string stationName();
 std::string stationDistance();
@@ -85,6 +87,16 @@ void clear();
 std::vector<Ped> hostiles();
 void addRows(ui::Items& items);
 std::string hudLine(uint32_t* color);
+}
+
+namespace uniform
+{
+void bind(volatile uint64_t* slots);
+bool wearing();
+bool put(int index);
+void takeOff();
+void tick(double now);
+ui::Page picker(std::function<void()> done);
 }
 
 namespace backup

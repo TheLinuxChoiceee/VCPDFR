@@ -31,6 +31,7 @@ struct Page
 };
 
 void open(const Page& root);
+void show(const Page& page);
 void push(const Page& page);
 void pop();
 void close();

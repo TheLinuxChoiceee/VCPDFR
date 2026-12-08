@@ -31,6 +31,9 @@ void releaseModel(uint64_t key);
 bool createPed(uint64_t key, Vector3 at, float heading, Ped* out);
 void setInvincible(const Entity& e, bool on);
 void setHeading(const Entity& e, float h);
+void teleport(const Entity& e, Vector3 at);
+void hide(const Ped& p, bool hidden);
+bool takeControl(const Ped& p);
 
 void keep(const Entity& e);
 void release(const Entity& e);

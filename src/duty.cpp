@@ -47,7 +47,7 @@ void ensureBlips()
   for (Station& s : g_stations)
     if (!game::blipExists(s.blip))
     {
-      s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_cop_persistent", "blip_wanted_star");
+      s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_store", "blip_wanted_star");
       core::log("station blip for %s: id %d, exists %d", s.name, s.blip, game::blipExists(s.blip) ? 1 : 0);
     }
 }
@@ -204,7 +204,7 @@ void tick(double now)
   for (Station& st : g_stations)
     keepSergeant(st, now);
 
-  if (g_on && now >= g_nextWanted)
+  if (now >= g_nextWanted)
   {
     game::neverWanted(true);
     g_nextWanted = now + 1.0;
@@ -220,7 +220,26 @@ void tick(double now)
                : core::fmt("%s locker room: press E to %s", s->name, g_on ? "go off duty" : "go on duty");
   ui::panel(-1.f, 0.86f, 0.f, {{prompt, ui::kWhite}}, 0.02f);
   if (pressed && !ui::isOpen())
-    set(!g_on);
+  {
+    if (g_on)
+      clockOut();
+    else
+      clockIn();
+  }
+}
+
+void clockIn()
+{
+  ui::show(uniform::picker([] {
+    set(true);
+    ui::close();
+  }));
+}
+
+void clockOut()
+{
+  uniform::takeOff();
+  set(false);
 }
 
 void shutdown()
@@ -230,6 +249,7 @@ void shutdown()
     game::blipRemove(s.blip);
     game::removePed(s.sergeant);
   }
+  game::neverWanted(false);
 }
 
 std::string shiftTime()

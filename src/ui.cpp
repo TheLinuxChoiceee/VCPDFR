@@ -13,6 +13,7 @@ struct Level
   int scroll = 0;
 };
 std::vector<Level> g_stack;
+Page g_root;
 bool g_open = false;
 int g_menuKey = VK_F5;
 
@@ -179,8 +180,16 @@ Item section(std::string label)
 
 void open(const Page& root)
 {
+  g_root = root;
   g_stack.clear();
   g_stack.push_back({root, 0, 0});
+  g_open = true;
+}
+
+void show(const Page& page)
+{
+  g_stack.clear();
+  g_stack.push_back({page, 0, 0});
   g_open = true;
 }
 
@@ -311,7 +320,10 @@ void tick(double now)
   if (toggleMenu && !g_stack.empty())
   {
     if (!g_open)
-      g_stack.resize(1);
+    {
+      g_stack.clear();
+      g_stack.push_back({g_root, 0, 0});
+    }
     g_open = !g_open;
   }
   if (!g_open || g_stack.empty())

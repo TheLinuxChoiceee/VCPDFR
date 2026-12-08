@@ -10,6 +10,7 @@ struct Shared
 {
   volatile LONGLONG owner;
   volatile LONG blips[64];
+  volatile uint64_t uniform[8];
 };
 Shared* g_shared = nullptr;
 HANDLE g_mapping = nullptr;
@@ -121,8 +122,8 @@ void buildRoot(ui::Items& items)
   if (!duty::on())
   {
     if (duty::atStation())
-      items.push_back(ui::action("Go on duty", "Clock in: dispatch sends you calls and you can stop people.", [] {
-        duty::set(true);
+      items.push_back(ui::action("Go on duty", "Pick your uniform and clock in.", [] {
+        duty::clockIn();
       }));
     else
       items.push_back(ui::info(
@@ -168,8 +169,8 @@ void buildRoot(ui::Items& items)
   items.push_back(ui::section("Shift"));
   items.push_back(ui::link("Shift report", "Arrests, citations and calls.", openReport));
   items.push_back(ui::link("Settings", "Callouts and keys.", openSettings));
-  items.push_back(ui::action("Go off duty", "End your shift.", [] {
-    duty::set(false);
+  items.push_back(ui::action("Go off duty", "End your shift and change back into your own clothes.", [] {
+    duty::clockOut();
   }));
 }
 
@@ -233,6 +234,7 @@ void scriptMain()
     const double now = core::now();
     if (game::exists(game::me()))
     {
+      uniform::tick(now);
       duty::tick(now);
       contacts::tick(now);
       callouts::tick(now);
@@ -254,7 +256,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
     g_token = LONGLONG(reinterpret_cast<uintptr_t>(module));
     DisableThreadLibraryCalls(module);
     if (attach())
+    {
       game::blipRegistry(g_shared->blips, 64);
+      uniform::bind(g_shared->uniform);
+    }
     scriptRegister(module, scriptMain);
     keyboardHandlerRegister(ui::onKeyboard);
     break;
