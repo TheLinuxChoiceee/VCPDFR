@@ -8,7 +8,7 @@ int calloutMinutes = 3;
 namespace
 {
 bool g_on = false;
-std::string g_mapStyle = "blip_style_cop";
+std::string g_mapStyle = "blip_style_friendly";
 double g_shiftStart = 0, g_nextWanted = 0;
 Stats g_career, g_shift;
 
@@ -128,7 +128,7 @@ void load()
   core::Ini ini;
   ini.load(iniPath());
   ui::setMenuKey(ini.geti("menu_key", VK_F5));
-  g_mapStyle = ini.get("station_map_style", "blip_style_cop");
+  g_mapStyle = ini.get("station_map_style", "blip_style_friendly");
   autoCallouts = ini.geti("auto_callouts", 1) != 0;
   calloutMinutes = std::max(1, std::min(30, ini.geti("callout_minutes", 3)));
   g_career.arrests = ini.geti("career_arrests", 0);
@@ -258,8 +258,46 @@ void clockOut()
   set(false);
 }
 
+namespace
+{
+std::vector<int> g_testBlips;
+const char* const kTestStyles[] = {
+    "blip_style_friendly",       "blip_style_cop",          "blip_style_cop_persistent", "blip_style_enemy",
+    "blip_style_neutral",        "blip_style_companion",    "blip_style_dead",           "blip_style_investigation",
+    "blip_style_temporary_vehicle", "blip_style_personal_vehicle", "blip_style_objective", "blip_style_objective_minor",
+    "blip_style_mission",        "blip_style_activity",     "blip_style_safehouse",      "blip_style_store",
+    "blip_style_waypoint",       "blip_style_heat_vehicle", "blip_style_pickup_object",  "blip_style_pickup_weapon",
+    "blip_style_loot_objective", "blip_style_parking_spot", "blip_style_race_finish"};
+}
+
+void blipTest()
+{
+  if (!g_testBlips.empty())
+  {
+    for (int& b : g_testBlips)
+      game::blipRemove(b);
+    g_testBlips.clear();
+    core::notify("Blip test removed.");
+    return;
+  }
+  const Station& s = g_stations[0];
+  int i = 0;
+  for (const char* st : kTestStyles)
+  {
+    const Vector3 at = game::vec(s.x + 60.f + float(i % 6) * 45.f, s.y - float(i / 6) * 45.f, s.z);
+    const int b = game::blipAdd(at, st, "blip_wanted_star");
+    core::log("blip test %d: %s -> id %d", i + 1, st, b);
+    g_testBlips.push_back(b);
+    ++i;
+  }
+  core::notify("Blip test: %d stars east of the station, 6 per row from west to east, rows going south.", i);
+}
+
 void shutdown()
 {
+  for (int& b : g_testBlips)
+    game::blipRemove(b);
+  g_testBlips.clear();
   for (Station& s : g_stations)
   {
     game::blipRemove(s.blip);

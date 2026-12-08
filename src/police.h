@@ -28,6 +28,7 @@ void set(bool on);
 void tick(double now);
 void shutdown();
 void clockIn();
+void blipTest();
 void clockOut();
 bool atStation();
 std::string stationName();

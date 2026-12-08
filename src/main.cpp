@@ -111,6 +111,10 @@ void openSettings()
                     return ui::keyName(ui::menuKey());
                   },
                   "Change menu_key in mods\\vcpdfr\\vcpdfr.ini (a Windows virtual-key code)."));
+              items.push_back(ui::action("Blip style test", "Temporary: shows every known blip style east of the station.",
+                                         [] {
+                                           duty::blipTest();
+                                         }));
               items.push_back(ui::info("Version", [] {
                 return std::string(VCPDFR_VERSION);
               }));
