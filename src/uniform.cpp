@@ -34,7 +34,7 @@ constexpr int kCount = int(sizeof(kOptions) / sizeof(kOptions[0]));
 volatile uint64_t* g_slots = nullptr;
 Ped g_original, g_officer;
 Vector3 g_home;
-double g_deadSince = 0, g_showUntil = 0;
+double g_deadSince = 0, g_showUntil = 0, g_armAt = 0;
 bool g_adopted = false;
 
 void store()
@@ -141,6 +141,8 @@ bool put(int index)
   g_original = original;
   g_officer = officer;
   game::show(officer);
+  game::armBasic(officer);
+  g_armAt = core::now() + 1.5;
   g_home = at;
   g_showUntil = core::now() + 5.0;
   store();
@@ -205,6 +207,12 @@ void tick(double now)
   }
   if (now < g_showUntil && !game::visible(cur))
     game::show(cur);
+  if (g_armAt != 0 && now >= g_armAt)
+  {
+    game::armBasic(cur);
+    g_armAt = 0;
+    core::log("uniform: duty weapons given again after the change");
+  }
   if (game::dead(cur))
   {
     if (g_deadSince == 0)
