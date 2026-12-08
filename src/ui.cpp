@@ -245,6 +245,12 @@ void panel(float x, float y, float w, const std::vector<std::pair<std::string, u
 {
   const float lineH = size * 1.35f;
   const float h = lineH * float(lines.size()) + size * 0.7f;
+  size_t longest = 0;
+  for (const auto& l : lines)
+    longest = std::max(longest, l.first.size());
+  w = std::max(w, float(longest) * size * 0.31f + 0.02f);
+  if (x < 0.f)
+    x = 0.5f - w * 0.5f;
   drawRect(x, y, w, h, 0x05070DD0);
   drawRect(x, y, 0.003f, h, kBlue);
   float ly = y + size * 0.35f;

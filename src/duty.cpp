@@ -42,7 +42,10 @@ void ensureBlips()
 {
   for (Station& s : g_stations)
     if (!game::blipExists(s.blip))
-      s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_cop_persistent", nullptr);
+    {
+      s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_cop_persistent", "blip_wanted_star");
+      core::log("station blip for %s: id %d, exists %d", s.name, s.blip, game::blipExists(s.blip) ? 1 : 0);
+    }
 }
 
 std::wstring iniPath()
@@ -150,7 +153,7 @@ void tick(double now)
     return;
   const Station* s = nearest(nullptr);
   const std::string prompt = core::fmt("%s locker room: press E to %s", s->name, g_on ? "go off duty" : "go on duty");
-  ui::panel(0.36f, 0.86f, 0.28f, {{prompt, ui::kWhite}}, 0.02f);
+  ui::panel(-1.f, 0.86f, 0.f, {{prompt, ui::kWhite}}, 0.02f);
   if (pressed && !ui::isOpen())
     set(!g_on);
 }

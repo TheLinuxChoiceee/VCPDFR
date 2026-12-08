@@ -186,7 +186,7 @@ void drawHud()
   const int held = contacts::custodyCount(), units = backup::count();
   if (held || units)
     lines.push_back({core::fmt("Custody: %d   Backup: %d", held, units), ui::kGrey});
-  ui::panel(0.39f, 0.012f, 0.22f, lines, 0.018f);
+  ui::panel(-1.f, 0.012f, 0.22f, lines, 0.018f);
 }
 
 void scriptMain()
