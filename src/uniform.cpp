@@ -124,6 +124,9 @@ bool put(int index)
   }
   game::keep(officer);
   game::keep(original);
+  // Duty weapons go to the officer before you take over: the game's weapon collections work on
+  // peds it spawned, the story characters keep their own inventory.
+  game::armBasic(officer);
   if (!game::takeControl(officer))
   {
     core::log("uniform: the game did not hand you %s", o.model);
@@ -141,7 +144,7 @@ bool put(int index)
   g_home = at;
   g_showUntil = core::now() + 5.0;
   store();
-  core::log("uniform: now wearing %s (visible %d)", o.model, game::visible(officer) ? 1 : 0);
+  core::log("uniform: now wearing %s (visible %d), duty weapons given", o.model, game::visible(officer) ? 1 : 0);
   return true;
 }
 

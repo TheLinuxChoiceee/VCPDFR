@@ -152,7 +152,6 @@ void save()
   core::Ini ini;
   ini.load(iniPath());
   ini.seti("menu_key", ui::menuKey());
-  ini.set("station_map_style", g_mapStyle);
   ini.seti("auto_callouts", autoCallouts ? 1 : 0);
   ini.seti("callout_minutes", calloutMinutes);
   ini.seti("career_arrests", g_career.arrests);
