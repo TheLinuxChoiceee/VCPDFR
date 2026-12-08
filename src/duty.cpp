@@ -11,6 +11,40 @@ bool g_on = false;
 double g_shiftStart = 0, g_nextWanted = 0;
 Stats g_career, g_shift;
 
+struct Station
+{
+  const char* name;
+  float x, y, z;
+  int blip = 0;
+};
+Station g_stations[] = {
+    {"Hamlet Police Department", -2646.4f, -3536.8f, 10.4f},
+};
+constexpr float kLockerRange = 2.5f;
+
+const Station* nearest(float* distance)
+{
+  const Vector3 here = game::pos(game::me());
+  const Station* best = nullptr;
+  float bestD = 1e9f;
+  for (const Station& s : g_stations)
+  {
+    const float d = game::dist(here, game::vec(s.x, s.y, s.z));
+    if (d < bestD)
+      bestD = d, best = &s;
+  }
+  if (distance)
+    *distance = bestD;
+  return best;
+}
+
+void ensureBlips()
+{
+  for (Station& s : g_stations)
+    if (!game::blipExists(s.blip))
+      s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_cop_persistent", nullptr);
+}
+
 std::wstring iniPath()
 {
   return core::dataDir() + L"vcpdfr.ini";
@@ -62,7 +96,7 @@ void set(bool want)
     g_shiftStart = core::now();
     ++g_career.shifts;
     game::neverWanted(true);
-    core::notify("You are now on duty. Stay safe out there.");
+    core::notify("You clocked in at %s. Stay safe out there.", stationName().c_str());
   }
   else
   {
@@ -76,13 +110,55 @@ void set(bool want)
   save();
 }
 
+bool atStation()
+{
+  float d = 0;
+  return nearest(&d) && d <= kLockerRange && !game::inVehicle(game::me());
+}
+
+std::string stationName()
+{
+  const Station* s = nearest(nullptr);
+  return s ? s->name : "";
+}
+
+std::string stationDistance()
+{
+  float d = 0;
+  if (!nearest(&d))
+    return "-";
+  return d < 1000.f ? core::fmt("%.0f m", d) : core::fmt("%.1f km", d / 1000.f);
+}
+
 void tick(double now)
 {
+  static double nextBlipCheck = 0;
+  if (now >= nextBlipCheck)
+  {
+    ensureBlips();
+    nextBlipCheck = now + 5.0;
+  }
+
   if (g_on && now >= g_nextWanted)
   {
     game::neverWanted(true);
     g_nextWanted = now + 1.0;
   }
+
+  const bool pressed = ui::keyPressed('E');
+  if (!atStation())
+    return;
+  const Station* s = nearest(nullptr);
+  const std::string prompt = core::fmt("%s locker room: press E to %s", s->name, g_on ? "go off duty" : "go on duty");
+  ui::panel(0.36f, 0.86f, 0.28f, {{prompt, ui::kWhite}}, 0.02f);
+  if (pressed && !ui::isOpen())
+    set(!g_on);
+}
+
+void shutdown()
+{
+  for (Station& s : g_stations)
+    game::blipRemove(s.blip);
 }
 
 std::string shiftTime()

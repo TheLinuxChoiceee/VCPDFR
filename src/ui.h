@@ -36,6 +36,8 @@ void pop();
 void close();
 bool isOpen();
 
+void onKeyboard(DWORD key, WORD repeats, BYTE scan, BOOL ext, BOOL alt, BOOL wasDown, BOOL isUp);
+bool keyPressed(int vk);
 int menuKey();
 void setMenuKey(int vk);
 std::string keyName(int vk);

@@ -38,6 +38,7 @@ void shutdownWorld()
   contacts::clearAll();
   if (duty::on())
     duty::set(false);
+  duty::shutdown();
 }
 
 void openCustodyList()
@@ -119,10 +120,18 @@ void buildRoot(ui::Items& items)
 {
   if (!duty::on())
   {
-    items.push_back(ui::action("Go on duty", "Start your shift: dispatch sends you calls and you can stop people.",
-                               [] {
-                                 duty::set(true);
-                               }));
+    if (duty::atStation())
+      items.push_back(ui::action("Go on duty", "Clock in: dispatch sends you calls and you can stop people.", [] {
+        duty::set(true);
+      }));
+    else
+      items.push_back(ui::info(
+          "Nearest station",
+          [] {
+            return duty::stationDistance();
+          },
+          "Go to the locker room of " + duty::stationName() +
+              " (marked on the map) and press E to go on duty."));
     items.push_back(ui::link("Shift report", "Your career statistics.", openReport));
     items.push_back(ui::link("Settings", "Callouts and keys.", openSettings));
     return;
@@ -247,6 +256,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
     if (attach())
       game::blipRegistry(g_shared->blips, 64);
     scriptRegister(module, scriptMain);
+    keyboardHandlerRegister(ui::onKeyboard);
     break;
   case DLL_PROCESS_DETACH:
     if (g_shared)
@@ -257,6 +267,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
     }
     if (g_mapping)
       CloseHandle(g_mapping);
+    keyboardHandlerUnregister(ui::onKeyboard);
     scriptUnregister(module);
     break;
   }

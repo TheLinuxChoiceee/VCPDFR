@@ -28,14 +28,14 @@ constexpr uint32_t kSel = 0xF2F5FAF5;
 constexpr uint32_t kSelText = 0x0A1A3FFF;
 constexpr uint32_t kHeadRow = 0x10264FD8;
 
-struct KeyState
-{
-  bool down = false;
-  double since = 0, next = 0;
-};
-KeyState g_keys[256];
 WORD g_padPrev = 0;
-double g_padSince = 0, g_padNext = 0;
+double g_padNext = 0;
+
+// Keys come from ViceHook's keyboard handler: GetAsyncKeyState goes quiet while the game's
+// keyboard input is blocked, the handler keeps receiving every transition.
+volatile bool g_down[256] = {};
+volatile LONG g_presses[256] = {};
+double g_repeatAt[256] = {};
 
 using PadFn = BOOL (*)(VhPad*);
 PadFn padFn()
@@ -46,22 +46,18 @@ PadFn padFn()
 
 bool pressed(int vk, double now, bool repeat)
 {
-  KeyState& k = g_keys[vk & 0xFF];
-  const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
-  bool fire = false;
-  if (down && !k.down)
+  vk &= 0xFF;
+  if (InterlockedExchange(&g_presses[vk], 0) > 0)
   {
-    fire = true;
-    k.since = now;
-    k.next = now + 0.35;
+    g_repeatAt[vk] = now + 0.35;
+    return true;
   }
-  else if (down && repeat && now >= k.next)
+  if (repeat && g_down[vk] && now >= g_repeatAt[vk])
   {
-    fire = true;
-    k.next = now + 0.07;
+    g_repeatAt[vk] = now + 0.07;
+    return true;
   }
-  k.down = down;
-  return fire;
+  return false;
 }
 
 void textAt(const std::string& s, float x, float rowY, float rowH, uint32_t rgba, int align)
@@ -222,6 +218,20 @@ void setMenuKey(int vk)
     g_menuKey = vk;
 }
 
+void onKeyboard(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp)
+{
+  if (key >= 256)
+    return;
+  g_down[key] = !isUp;
+  if (!isUp && !wasDown)
+    InterlockedIncrement(&g_presses[key]);
+}
+
+bool keyPressed(int vk)
+{
+  return InterlockedExchange(&g_presses[vk & 0xFF], 0) > 0;
+}
+
 std::string keyName(int vk)
 {
   if (vk >= VK_F1 && vk <= VK_F24)
@@ -247,16 +257,7 @@ void panel(float x, float y, float w, const std::vector<std::pair<std::string, u
 
 void tick(double now)
 {
-  const bool focused = [] {
-    const HWND fg = GetForegroundWindow();
-    DWORD pid = 0;
-    if (fg)
-      GetWindowThreadProcessId(fg, &pid);
-    return fg && pid == GetCurrentProcessId();
-  }();
-
   bool up = false, down = false, left = false, right = false, ok = false, back = false, toggleMenu = false;
-  if (focused)
   {
     toggleMenu = pressed(g_menuKey, now, false);
     up = pressed(VK_UP, now, true) | pressed(VK_NUMPAD8, now, true);

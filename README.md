@@ -7,7 +7,8 @@ VCPDFR is a ViceHook plugin (`VCPDFR.asi`). It is made for game build Xbox Serie
 
 ## Features
 
-- **Duty**: go on and off duty. While on duty your wanted level stays at zero.
+- **Duty**: clock in at the locker room of the Hamlet Police Department (marked on the map, press
+  **E** there). Go off duty anywhere. While on duty your wanted level stays at zero.
 - **Callouts**: dispatch sends you calls near you: suspicious person, assault in progress, armed
   suspect, stolen vehicle and wanted person. Suspects may comply, flee or fight. Aim at a fleeing
   or fighting suspect to make them give up.
@@ -42,7 +43,8 @@ code, for example `116` for F5).
 
 ## Playing
 
-1. Open the menu with **F5** and choose **Go on duty**.
+1. Go to the locker room of the Hamlet Police Department (the police blip on the map) and press
+   **E** to go on duty.
 2. Wait for dispatch, or choose **Request a callout**. When a call comes in, open the menu and
    choose **Respond**. The suspect is marked on the map.
 3. To talk to someone, face them (or aim at them, or drive behind their car) and choose

@@ -26,6 +26,10 @@ void save();
 bool on();
 void set(bool on);
 void tick(double now);
+void shutdown();
+bool atStation();
+std::string stationName();
+std::string stationDistance();
 std::string shiftTime();
 
 struct Stats
