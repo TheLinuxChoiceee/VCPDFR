@@ -290,6 +290,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
     keyboardHandlerRegister(ui::onKeyboard);
     break;
   case DLL_PROCESS_DETACH:
+    // ViceHook frees the module on reload (Insert): it must not call into it afterwards.
+    keyboardHandlerUnregister(ui::onKeyboard);
+    scriptUnregister(module);
     if (g_shared)
     {
       InterlockedCompareExchange64(&g_shared->owner, 0, g_token);
