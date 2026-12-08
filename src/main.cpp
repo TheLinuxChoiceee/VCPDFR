@@ -214,6 +214,71 @@ void drawHud()
   ui::panel(-1.f, 0.012f, 0.22f, lines, 0.018f);
 }
 
+// VCPDFR starts idle: nothing in the world changes until you type "vcpdfr" in the ViceHook console
+// (` key). ViceHook writes every console line to ViceConsole.log, which is read here.
+bool g_active = false;
+long long g_consoleRead = -1;
+double g_nextConsole = 0;
+
+std::wstring consoleLog()
+{
+  return core::dataDir() + L"..\\ViceConsole.log";
+}
+
+// Returns the console commands typed since the last call.
+std::vector<std::string> consoleCommands()
+{
+  std::vector<std::string> out;
+  HANDLE h = CreateFileW(consoleLog().c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE)
+    return out;
+  LARGE_INTEGER size{};
+  GetFileSizeEx(h, &size);
+  if (g_consoleRead < 0 || size.QuadPart < g_consoleRead)
+    g_consoleRead = size.QuadPart; // start at the end: only lines typed from now on count
+  if (size.QuadPart > g_consoleRead)
+  {
+    std::string text(size_t(size.QuadPart - g_consoleRead), '\0');
+    LARGE_INTEGER at{};
+    at.QuadPart = g_consoleRead;
+    SetFilePointerEx(h, at, nullptr, FILE_BEGIN);
+    DWORD got = 0;
+    ReadFile(h, &text[0], DWORD(text.size()), &got, nullptr);
+    text.resize(got);
+    const size_t lastNl = text.find_last_of(char(10));
+    if (lastNl != std::string::npos)
+    {
+      g_consoleRead += (long long)(lastNl + 1);
+      size_t start = 0;
+      while (start <= lastNl)
+      {
+        const size_t end = text.find(char(10), start);
+        std::string line = text.substr(start, end - start);
+        start = end + 1;
+        const size_t prompt = line.find("] > ");
+        if (prompt == std::string::npos)
+          continue;
+        std::string cmd = line.substr(prompt + 4);
+        while (!cmd.empty() && (cmd.back() == '\r' || cmd.back() == ' '))
+          cmd.pop_back();
+        for (char& c : cmd)
+          c = char(tolower(static_cast<unsigned char>(c)));
+        out.push_back(cmd);
+      }
+    }
+  }
+  CloseHandle(h);
+  return out;
+}
+
+void stopWorld()
+{
+  shutdownWorld();
+  uniform::takeOff();
+  ui::close();
+}
+
 void scriptMain()
 {
   if (!g_shared && !attach())
@@ -237,9 +302,48 @@ void scriptMain()
         ui::close();
         running = false;
       }
+      g_consoleRead = -1;
       if (g_shared->owner == 0)
         InterlockedCompareExchange64(&g_shared->owner, g_token, 0);
       WAIT(250);
+      continue;
+    }
+    const double t = core::now();
+    if (t >= g_nextConsole)
+    {
+      g_nextConsole = t + 0.5;
+      for (const std::string& cmd : consoleCommands())
+      {
+        if (cmd == "vcpdfr" || cmd == "vcpdfr on" || cmd == "vcpdfr start")
+        {
+          if (!g_active)
+            core::log("console: started");
+          g_active = true;
+        }
+        else if (cmd == "vcpdfr off" || cmd == "vcpdfr stop")
+        {
+          if (g_active)
+          {
+            core::log("console: stopped");
+            if (running)
+              stopWorld();
+            running = false;
+            showNotification("VCPDFR stopped. Type vcpdfr in the console to start it again.");
+          }
+          g_active = false;
+        }
+      }
+    }
+    if (!g_active)
+    {
+      static bool told = false;
+      if (!told)
+      {
+        told = true;
+        game::removeLeftoverBlips();
+        core::log("v%s idle: type vcpdfr in the ViceHook console (` key) to start", VCPDFR_VERSION);
+      }
+      WAIT(0);
       continue;
     }
     if (!running)

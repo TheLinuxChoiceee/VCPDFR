@@ -24,7 +24,9 @@ VCPDFR is a ViceHook plugin (`VCPDFR.asi`). It is made for game build Xbox Serie
 
 1. Install ViceHook into your port's `mods` folder (for example `larp\mods`).
 2. Copy `VCPDFR.asi` into that same `mods` folder.
-3. Start the game and load story mode. A notification shows the menu key.
+3. Start the game and load story mode. VCPDFR loads idle and changes nothing in the world.
+4. Open the ViceHook console (` key) and type `vcpdfr` to start it. A notification shows the menu
+   key. `vcpdfr off` stops it again. After a plugin reload (Insert) it is idle again.
 
 VCPDFR creates `mods\vcpdfr\` for its settings (`vcpdfr.ini`) and log (`vcpdfr.log`).
 
