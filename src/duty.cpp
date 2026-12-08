@@ -255,9 +255,10 @@ void tick(double now)
     g_nextWanted = now + 1.0;
   }
 
-  const bool pressed = ui::keyPressed('E');
+  // Only read E here when you stand at the locker: reading it elsewhere uses up the press other prompts need.
   if (!atStation())
     return;
+  const bool pressed = ui::keyPressed('E');
   const Station* s = nearest(nullptr);
   const bool sergeant = game::exists(s->sergeant) && !game::dead(s->sergeant);
   const std::string prompt =
