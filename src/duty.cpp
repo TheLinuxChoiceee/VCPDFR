@@ -155,7 +155,7 @@ void set(bool want)
     g_shift = Stats{};
     g_shiftStart = core::now();
     ++g_career.shifts;
-    game::neverWanted(true);
+    game::storyPaused(true);
     core::notify("Sergeant: Morning, officer. You're on the board at %s. Stay safe out there.",
                  stationName().c_str());
   }
@@ -164,7 +164,7 @@ void set(bool want)
     callouts::clear();
     backup::clear();
     contacts::clearAll();
-    game::neverWanted(false);
+    game::storyPaused(false);
     if (atStation())
       core::notify("Sergeant: Good work today. Get some rest.");
     core::notify("Off duty. Shift: %d arrests, %d citations, %d calls.", g_shift.arrests, g_shift.citations,
@@ -207,6 +207,8 @@ void tick(double now)
   if (now >= g_nextWanted)
   {
     game::neverWanted(true);
+    if (g_on)
+      game::storyPaused(true);
     g_nextWanted = now + 1.0;
   }
 

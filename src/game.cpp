@@ -578,6 +578,12 @@ void removeLeftoverBlips()
     core::log("removed %d blips left by an earlier copy", removed);
 }
 
+// Tells the game a mission is running, so story missions and random events do not start.
+void storyPaused(bool on)
+{
+  MISC::SET_MISSION_FLAG(on ? TRUE : FALSE);
+}
+
 int blipAdd(Vector3 at, const char* style, const char* icon)
 {
   const int b = MAP::BLIP_ADD_FOR_COORDS(core::joaat(style), at);

@@ -70,6 +70,7 @@ std::vector<Ped> nearbyPeds(float radius, int max);
 std::vector<Vehicle> nearbyVehicles(float radius, int max);
 
 void neverWanted(bool on);
+void storyPaused(bool on);
 
 void blipRegistry(volatile LONG* slots, int count);
 void removeLeftoverBlips();
