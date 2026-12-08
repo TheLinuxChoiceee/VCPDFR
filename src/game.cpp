@@ -7,6 +7,24 @@ namespace
 constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull;
 constexpr uint64_t kGetPedNearbyPeds = 0x8173B594DC070A03ull;
 constexpr uint64_t kGetPedNearbyVehicles = 0x05DEF27D30079634ull;
+constexpr uint64_t kRequestModel = 0x9DB903CF05D701C5ull;
+constexpr uint64_t kHasModelLoaded = 0x622A2E49ED7C4747ull;
+constexpr uint64_t kModelNoLongerNeeded = 0xD742B065B5269106ull;
+
+uint64_t rotl(uint64_t x, int r)
+{
+  return (x << r) | (x >> (64 - r));
+}
+
+uint64_t fmix(uint64_t k)
+{
+  k ^= k >> 33;
+  k *= 0xff51afd7ed558ccdull;
+  k ^= k >> 33;
+  k *= 0xc4ceb9fe1a85ec53ull;
+  k ^= k >> 33;
+  return k;
+}
 
 bool readable(uint64_t p, size_t n)
 {
@@ -149,6 +167,79 @@ float distTo(const Entity& e)
 std::string ref(const Entity& e)
 {
   return core::fmt("%llX:%llX", (unsigned long long)e.a, (unsigned long long)e.b);
+}
+
+// Model keys are the first half of MurmurHash3 x64-128 (seed 0) over the lower-case name.
+uint64_t modelKey(const char* name)
+{
+  std::string str(name);
+  for (char& c : str)
+    if (c >= 'A' && c <= 'Z')
+      c = char(c + 32);
+  const uint8_t* data = reinterpret_cast<const uint8_t*>(str.data());
+  const size_t len = str.size(), blocks = len / 16;
+  const uint64_t c1 = 0x87c37b91114253d5ull, c2 = 0x4cf5ad432745937full;
+  uint64_t h1 = 0, h2 = 0;
+  for (size_t i = 0; i < blocks; ++i)
+  {
+    uint64_t k1, k2;
+    memcpy(&k1, data + i * 16, 8);
+    memcpy(&k2, data + i * 16 + 8, 8);
+    k1 *= c1, k1 = rotl(k1, 31), k1 *= c2, h1 ^= k1;
+    h1 = rotl(h1, 27), h1 += h2, h1 = h1 * 5 + 0x52dce729;
+    k2 *= c2, k2 = rotl(k2, 33), k2 *= c1, h2 ^= k2;
+    h2 = rotl(h2, 31), h2 += h1, h2 = h2 * 5 + 0x38495ab5;
+  }
+  const uint8_t* tail = data + blocks * 16;
+  uint64_t k1 = 0, k2 = 0;
+  const size_t rest = len & 15;
+  for (size_t i = rest; i > 8; --i)
+    k2 ^= uint64_t(tail[i - 1]) << ((i - 9) * 8);
+  if (rest > 8)
+    k2 *= c2, k2 = rotl(k2, 33), k2 *= c1, h2 ^= k2;
+  for (size_t i = std::min<size_t>(rest, 8); i > 0; --i)
+    k1 ^= uint64_t(tail[i - 1]) << ((i - 1) * 8);
+  if (rest > 0)
+    k1 *= c1, k1 = rotl(k1, 31), k1 *= c2, h1 ^= k1;
+  h1 ^= len, h2 ^= len;
+  h1 += h2, h2 += h1;
+  h1 = fmix(h1), h2 = fmix(h2);
+  h1 += h2;
+  return h1;
+}
+
+bool loadModel(uint64_t key, int timeoutMs)
+{
+  for (int waited = 0;; waited += 50)
+  {
+    vh::invoke<void>(kRequestModel, key, FALSE);
+    if (vh::invoke<uint64_t>(kHasModelLoaded, key) & 0xFF)
+      return true;
+    if (waited >= timeoutMs)
+      return false;
+    WAIT(50);
+  }
+}
+
+void releaseModel(uint64_t key)
+{
+  vh::invoke<void>(kModelNoLongerNeeded, key);
+}
+
+bool createPed(uint64_t key, Vector3 at, float heading, Ped* out)
+{
+  *out = Ped{};
+  return spawnPed(key, at, heading, out) && out->valid() && exists(*out);
+}
+
+void setInvincible(const Entity& e, bool on)
+{
+  ENTITY::SET_ENTITY_INVINCIBLE(e, on ? TRUE : FALSE);
+}
+
+void setHeading(const Entity& e, float h)
+{
+  ENTITY::SET_ENTITY_HEADING(e, h);
 }
 
 void keep(const Entity& e)

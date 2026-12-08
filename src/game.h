@@ -25,6 +25,13 @@ float dist2d(Vector3 a, Vector3 b);
 float distTo(const Entity& e);
 std::string ref(const Entity& e);
 
+uint64_t modelKey(const char* name);
+bool loadModel(uint64_t key, int timeoutMs);
+void releaseModel(uint64_t key);
+bool createPed(uint64_t key, Vector3 at, float heading, Ped* out);
+void setInvincible(const Entity& e, bool on);
+void setHeading(const Entity& e, float h);
+
 void keep(const Entity& e);
 void release(const Entity& e);
 

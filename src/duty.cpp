@@ -16,12 +16,16 @@ struct Station
   const char* name;
   float x, y, z;
   int blip = 0;
+  Ped sergeant;
+  double nextSpawn = 0, nextTask = 0;
 };
+const char* const kSergeantModel = "s_m_x_vc_policedispatch_00";
 Station g_stations[] = {
     {"Hamlet Police Department", -2646.4f, -3536.8f, 10.4f},
 };
 constexpr float kLockerRange = 2.5f;
 
+Vector3 contactPoint(const Station& s);
 const Station* nearest(float* distance)
 {
   const Vector3 here = game::pos(game::me());
@@ -29,7 +33,7 @@ const Station* nearest(float* distance)
   float bestD = 1e9f;
   for (const Station& s : g_stations)
   {
-    const float d = game::dist(here, game::vec(s.x, s.y, s.z));
+    const float d = game::dist(here, contactPoint(s));
     if (d < bestD)
       bestD = d, best = &s;
   }
@@ -46,6 +50,59 @@ void ensureBlips()
       s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_cop_persistent", "blip_wanted_star");
       core::log("station blip for %s: id %d, exists %d", s.name, s.blip, game::blipExists(s.blip) ? 1 : 0);
     }
+}
+
+Vector3 spot(const Station& s)
+{
+  return game::vec(s.x, s.y, s.z);
+}
+
+// Where you talk to the station: the sergeant if one stands there, otherwise the locker spot.
+Vector3 contactPoint(const Station& s)
+{
+  return game::exists(s.sergeant) && !game::dead(s.sergeant) ? game::pos(s.sergeant) : spot(s);
+}
+
+void keepSergeant(Station& s, double now)
+{
+  const float d = game::dist(game::pos(game::me()), spot(s));
+  if (game::exists(s.sergeant) && !game::dead(s.sergeant))
+  {
+    if (now >= s.nextTask)
+    {
+      game::standStill(s.sergeant, -1);
+      s.nextTask = now + 10.0;
+    }
+    return;
+  }
+  if (d > 80.f || d < 4.f || now < s.nextSpawn)
+    return;
+  s.nextSpawn = now + 60.0;
+
+  const uint64_t key = game::modelKey(kSergeantModel);
+  for (const Ped& p : game::nearbyPeds(90.f, 64))
+    if (game::model(p) == key && game::dist(game::pos(p), spot(s)) < 2.f)
+    {
+      s.sergeant = p;
+      core::log("station %s: found the sergeant from an earlier copy", s.name);
+      break;
+    }
+  if (!s.sergeant.valid() || !game::exists(s.sergeant))
+  {
+    const bool loaded = game::loadModel(key, 5000);
+    Ped p;
+    const bool made = loaded && game::createPed(key, spot(s), 0.f, &p);
+    game::releaseModel(key);
+    core::log("station %s: sergeant model loaded %d, spawned %d", s.name, loaded ? 1 : 0, made ? 1 : 0);
+    if (!made)
+      return;
+    s.sergeant = p;
+  }
+  game::keep(s.sergeant);
+  game::ignoreWorld(s.sergeant, true);
+  game::setInvincible(s.sergeant, true);
+  game::standStill(s.sergeant, -1);
+  s.nextTask = now + 10.0;
 }
 
 std::wstring iniPath()
@@ -99,7 +156,8 @@ void set(bool want)
     g_shiftStart = core::now();
     ++g_career.shifts;
     game::neverWanted(true);
-    core::notify("You clocked in at %s. Stay safe out there.", stationName().c_str());
+    core::notify("Sergeant: Morning, officer. You're on the board at %s. Stay safe out there.",
+                 stationName().c_str());
   }
   else
   {
@@ -107,6 +165,8 @@ void set(bool want)
     backup::clear();
     contacts::clearAll();
     game::neverWanted(false);
+    if (atStation())
+      core::notify("Sergeant: Good work today. Get some rest.");
     core::notify("Off duty. Shift: %d arrests, %d citations, %d calls.", g_shift.arrests, g_shift.citations,
                  g_shift.callouts);
   }
@@ -141,6 +201,8 @@ void tick(double now)
     ensureBlips();
     nextBlipCheck = now + 5.0;
   }
+  for (Station& st : g_stations)
+    keepSergeant(st, now);
 
   if (g_on && now >= g_nextWanted)
   {
@@ -152,7 +214,10 @@ void tick(double now)
   if (!atStation())
     return;
   const Station* s = nearest(nullptr);
-  const std::string prompt = core::fmt("%s locker room: press E to %s", s->name, g_on ? "go off duty" : "go on duty");
+  const bool sergeant = game::exists(s->sergeant) && !game::dead(s->sergeant);
+  const std::string prompt =
+      sergeant ? core::fmt("Duty sergeant: press E to %s", g_on ? "end your shift" : "start your shift")
+               : core::fmt("%s locker room: press E to %s", s->name, g_on ? "go off duty" : "go on duty");
   ui::panel(-1.f, 0.86f, 0.f, {{prompt, ui::kWhite}}, 0.02f);
   if (pressed && !ui::isOpen())
     set(!g_on);
@@ -161,7 +226,10 @@ void tick(double now)
 void shutdown()
 {
   for (Station& s : g_stations)
+  {
     game::blipRemove(s.blip);
+    game::removePed(s.sergeant);
+  }
 }
 
 std::string shiftTime()
