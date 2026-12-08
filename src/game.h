@@ -69,6 +69,10 @@ void leaveVehicle(const Ped& p);
 void flee(const Ped& p, const Ped& from);
 void handsUp(const Ped& p, const Ped& facing, int ms);
 void cuff(const Ped& p);
+// You walk up and cuff the suspect with the game's own arrest animation.
+void arrestAnim(const Ped& officer, const Ped& suspect);
+bool beingArrested(const Ped& p);
+void showCuffs(const Ped& p, bool on);
 bool cuffed(const Ped& p);
 void uncuff(const Ped& p);
 void armBasic(const Ped& p);

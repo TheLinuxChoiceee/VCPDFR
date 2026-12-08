@@ -10,6 +10,7 @@ struct Contact
   Role role = Role::Stopped;
   bool idChecked = false, searched = false, cuffed = false;
   double since = 0, nextTask = 0;
+  double arrestUntil = 0; // the arrest animation runs until this time
 };
 std::vector<Contact> g_list;
 Vehicle g_lastVehicle;
@@ -245,6 +246,7 @@ void release(const Ped& p, bool cited)
   Contact* c = find(p);
   if (c && c->cuffed)
     game::uncuff(p);
+    game::showCuffs(p, false);
   if (game::exists(p))
   {
     if (seatedIn(p, g_lastVehicle))
@@ -273,10 +275,23 @@ void arrest(const Ped& p)
     game::leaveVehicle(p);
   else
     game::clearTasks(p, true);
-  game::cuff(p);
-  c.cuffed = game::cuffed(p);
-  core::log("arrest %s: cuffed %d", game::ref(p).c_str(), c.cuffed ? 1 : 0);
-  c.nextTask = core::now() + 1.0;
+  const Ped self = game::me();
+  if (!game::inVehicle(p) && !game::inVehicle(self) && game::distTo(p) < 6.f)
+  {
+    // The game's arrest: you step behind the suspect and put the cuffs on.
+    game::arrestAnim(self, p);
+    c.arrestUntil = core::now() + 8.0;
+    c.nextTask = c.arrestUntil;
+    core::log("arrest %s: arrest animation started", game::ref(p).c_str());
+  }
+  else
+  {
+    game::cuff(p);
+    game::showCuffs(p, true);
+    c.cuffed = game::cuffed(p);
+    core::log("arrest %s: cuffed %d", game::ref(p).c_str(), c.cuffed ? 1 : 0);
+    c.nextTask = core::now() + 1.0;
+  }
   core::notify("%s is under arrest.", persona::name(p).c_str());
 }
 
@@ -457,6 +472,23 @@ void tick(double now)
       g_list.erase(g_list.begin() + long(i));
       callouts::released(gone);
       continue;
+    }
+    if (c.arrestUntil != 0)
+    {
+      const bool done = game::cuffed(c.ped) && !game::beingArrested(c.ped);
+      if (!done && now < c.arrestUntil)
+      {
+        ++i;
+        continue;
+      }
+      if (!game::cuffed(c.ped))
+        game::cuff(c.ped);
+      game::showCuffs(c.ped, true);
+      c.cuffed = game::cuffed(c.ped);
+      core::log("arrest %s: animation %s, cuffed %d", game::ref(c.ped).c_str(), done ? "finished" : "timed out",
+                c.cuffed ? 1 : 0);
+      c.arrestUntil = 0;
+      c.nextTask = now + 0.5;
     }
     const float d = game::distTo(c.ped);
     if (c.role == Role::Stopped && d > 90.f)

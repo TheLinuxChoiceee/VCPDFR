@@ -408,6 +408,21 @@ void handsUp(const Ped& p, const Ped& facing, int ms)
   TASK::TASK_HANDS_UP(p, ms, facing, -1, 0);
 }
 
+void arrestAnim(const Ped& officer, const Ped& suspect)
+{
+  TASK::TASK_ARREST_PED(officer, suspect);
+}
+
+bool beingArrested(const Ped& p)
+{
+  return TASK::IS_PED_BEING_ARRESTED(p) != 0;
+}
+
+void showCuffs(const Ped& p, bool on)
+{
+  PED::SET_ENABLE_HANDCUFFS(p, on ? TRUE : FALSE, FALSE);
+}
+
 void cuff(const Ped& p)
 {
   TASK::CUFF_PED(p);
