@@ -54,6 +54,15 @@ bool damagedBy(const Entity& victim, const Entity& attacker);
 void ignoreWorld(const Ped& p, bool on);
 void clearTasks(const Ped& p, bool immediately);
 void standStill(const Ped& p, int ms);
+// Ambient scenarios (the game's animations); hashes as listed by the game's scenario table.
+namespace scene
+{
+constexpr uint32_t kClipboard = 0xD5BA327Du;   // Stand Clipboard Inventory (male)
+constexpr uint32_t kPoliceGuard = 0x797321EBu; // Police Guard
+constexpr uint32_t kNotebook = 0x34609DACu;    // Write Notebook
+}
+void scenario(const Ped& p, uint32_t hash);
+bool inScenario(const Ped& p);
 void fight(const Ped& p, const Ped& target);
 void follow(const Ped& p, const Ped& leader, Vector3 off, float pace);
 void leaveVehicle(const Ped& p);

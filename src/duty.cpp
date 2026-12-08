@@ -89,8 +89,12 @@ void keepSergeant(Station& s, double now)
     {
       if (!game::visible(s.sergeant))
         game::show(s.sergeant);
-      game::standStill(s.sergeant, -1);
-      s.nextTask = now + 10.0;
+      if (!game::inScenario(s.sergeant))
+      {
+        game::setHeading(s.sergeant, kSergeantHeading);
+        game::scenario(s.sergeant, game::scene::kClipboard);
+      }
+      s.nextTask = now + 5.0;
     }
     return;
   }

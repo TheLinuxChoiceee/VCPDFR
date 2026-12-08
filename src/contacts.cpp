@@ -155,6 +155,18 @@ void patDown(const Ped& p)
     core::notify("You found contraband: grounds for an arrest.");
 }
 
+double g_notebookUntil = 0;
+
+// You write in your notebook for a few seconds (on foot only).
+void writeNotes(double seconds)
+{
+  const Ped self = game::me();
+  if (game::inVehicle(self))
+    return;
+  game::scenario(self, game::scene::kNotebook);
+  g_notebookUntil = core::now() + seconds;
+}
+
 void book(const Ped& p)
 {
   Ped copy = p;
@@ -361,6 +373,7 @@ void openFor(const Ped& target)
                                          "Check their ID and run their name for warrants.", [p] {
                                            Contact& cc = ensure(p, Role::Stopped);
                                            cc.idChecked = true;
+                                           writeNotes(4.0);
                                            showId(p);
                                          }));
               if (!inCar)
@@ -378,6 +391,7 @@ void openFor(const Ped& target)
                 if (stopped)
                 {
                   items.push_back(ui::action("Issue citation", "Write a ticket and let them go.", [p] {
+                    writeNotes(5.0);
                     release(p, true);
                     ui::pop();
                   }));
@@ -422,6 +436,11 @@ void openFor(const Ped& target)
 
 void tick(double now)
 {
+  if (g_notebookUntil != 0 && now >= g_notebookUntil)
+  {
+    g_notebookUntil = 0;
+    game::clearTasks(game::me(), false);
+  }
   const Vehicle mine = game::myVehicle();
   if (game::exists(mine))
     g_lastVehicle = mine;

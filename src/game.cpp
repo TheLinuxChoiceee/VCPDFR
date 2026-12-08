@@ -367,6 +367,17 @@ void clearTasks(const Ped& p, bool immediately)
     TASK::CLEAR_PED_TASKS(p, FALSE, FALSE);
 }
 
+void scenario(const Ped& p, uint32_t hash)
+{
+  TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+  TASK::TASK_START_SCENARIO_IN_PLACE_HASH(p, hash, -1, TRUE, 0, -1.0f, FALSE);
+}
+
+bool inScenario(const Ped& p)
+{
+  return PED::IS_PED_USING_ANY_SCENARIO(p, FALSE) != FALSE;
+}
+
 void standStill(const Ped& p, int ms)
 {
   TASK::TASK_STAND_STILL(p, ms);
