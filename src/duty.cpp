@@ -20,6 +20,7 @@ struct Station
   int blip = 0, mapBlip = 0;
   Ped sergeant;
   double nextSpawn = 0, nextTask = 0;
+  bool loggedTurn = false;
 };
 const char* const kSergeantModel = "s_m_x_vc_policedispatch_00";
 Station g_stations[] = {
@@ -74,28 +75,41 @@ Vector3 contactPoint(const Station& s)
   return game::exists(s.sergeant) && !game::dead(s.sergeant) ? game::pos(s.sergeant) : spot(s);
 }
 
-constexpr float kSergeantHeading = 75.f;
-
 void keepSergeant(Station& s, double now)
 {
   const float d = game::dist(game::pos(game::me()), spot(s));
   if (game::exists(s.sergeant) && !game::dead(s.sergeant))
   {
-    // Fixed facing (heading 0 is north, growing counter-clockwise, so +75 turns him 75 degrees left).
-    const float diff = std::fmod(kSergeantHeading - game::heading(s.sergeant) + 540.f, 360.f) - 180.f;
-    if (std::fabs(diff) > 5.f)
-      game::setHeading(s.sergeant, kSergeantHeading);
-    if (now >= s.nextTask)
+    if (now < s.nextTask)
+      return;
+    s.nextTask = now + 1.0;
+    if (!game::visible(s.sergeant))
+      game::show(s.sergeant);
+    const Ped self = game::me();
+    if (game::distTo(s.sergeant) < 10.f)
     {
-      if (!game::visible(s.sergeant))
-        game::show(s.sergeant);
-      if (!game::inScenario(s.sergeant))
+      // You are close: he drops the clipboard and turns to you.
+      const Vector3 sp = game::pos(s.sergeant), me = game::pos(self);
+      float want = std::atan2(-(me.x - sp.x), me.y - sp.y) * 57.29578f;
+      if (want < 0.f)
+        want += 360.f;
+      const float diff = std::fmod(want - game::heading(s.sergeant) + 540.f, 360.f) - 180.f;
+      if (std::fabs(diff) > 20.f)
       {
-        game::setHeading(s.sergeant, kSergeantHeading);
-        game::scenario(s.sergeant, game::scene::kClipboard);
+        if (game::inScenario(s.sergeant))
+          game::clearTasks(s.sergeant, true);
+        game::turnToFace(s.sergeant, self);
+        if (!s.loggedTurn)
+        {
+          core::log("sergeant turning: heading %.0f, wants %.0f", game::heading(s.sergeant), want);
+          s.loggedTurn = true;
+        }
       }
-      s.nextTask = now + 5.0;
+      return;
     }
+    if (!game::inScenario(s.sergeant))
+      game::scenario(s.sergeant, game::scene::kClipboard);
+    s.nextTask = now + 5.0;
     return;
   }
   if (d > 80.f || d < 4.f || now < s.nextSpawn)
@@ -114,7 +128,7 @@ void keepSergeant(Station& s, double now)
   {
     const bool loaded = game::loadModel(key, 5000);
     Ped p;
-    const bool made = loaded && game::createPed(key, spot(s), kSergeantHeading, &p);
+    const bool made = loaded && game::createPed(key, spot(s), 75.f, &p);
     game::releaseModel(key);
     core::log("station %s: sergeant model loaded %d, spawned %d", s.name, loaded ? 1 : 0, made ? 1 : 0);
     if (!made)

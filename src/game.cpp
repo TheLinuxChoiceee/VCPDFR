@@ -373,6 +373,11 @@ void scenario(const Ped& p, uint32_t hash)
   TASK::TASK_START_SCENARIO_IN_PLACE_HASH(p, hash, -1, TRUE, 0, -1.0f, FALSE);
 }
 
+void turnToFace(const Ped& p, const Entity& target)
+{
+  TASK::TASK_TURN_PED_TO_FACE_ENTITY(p, target, 1500, 0.f, 0.f, 0.f);
+}
+
 bool inScenario(const Ped& p)
 {
   return PED::IS_PED_USING_ANY_SCENARIO(p, FALSE) != FALSE;
@@ -457,6 +462,9 @@ bool removePed(Entity& p)
   }
   if (p == me())
     return false;
+  // A ped deleted in the middle of a scenario (with its prop in hand) can take the game down:
+  // end every task first.
+  TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
   ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
   alignas(16) Entity cell = p;
   PED::DELETE_PED(reinterpret_cast<Any>(&cell));

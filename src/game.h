@@ -62,6 +62,7 @@ constexpr uint32_t kPoliceGuard = 0x797321EBu; // Police Guard
 constexpr uint32_t kNotebook = 0x34609DACu;    // Write Notebook
 }
 void scenario(const Ped& p, uint32_t hash);
+void turnToFace(const Ped& p, const Entity& target);
 bool inScenario(const Ped& p);
 void fight(const Ped& p, const Ped& target);
 void follow(const Ped& p, const Ped& leader, Vector3 off, float pace);
