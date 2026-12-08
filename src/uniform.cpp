@@ -34,7 +34,7 @@ constexpr int kCount = int(sizeof(kOptions) / sizeof(kOptions[0]));
 volatile uint64_t* g_slots = nullptr;
 Ped g_original, g_officer;
 Vector3 g_home;
-double g_deadSince = 0, g_showUntil = 0, g_armAt = 0;
+double g_deadSince = 0, g_showUntil = 0;
 bool g_adopted = false;
 
 void store()
@@ -124,9 +124,6 @@ bool put(int index)
   }
   game::keep(officer);
   game::keep(original);
-  // Duty weapons go to the officer before you take over: the game's weapon collections work on
-  // peds it spawned, the story characters keep their own inventory.
-  game::armBasic(officer);
   if (!game::takeControl(officer))
   {
     core::log("uniform: the game did not hand you %s", o.model);
@@ -141,12 +138,10 @@ bool put(int index)
   g_original = original;
   g_officer = officer;
   game::show(officer);
-  game::armBasic(officer);
-  g_armAt = core::now() + 1.5;
   g_home = at;
   g_showUntil = core::now() + 5.0;
   store();
-  core::log("uniform: now wearing %s (visible %d), duty weapons given", o.model, game::visible(officer) ? 1 : 0);
+  core::log("uniform: now wearing %s (visible %d)", o.model, game::visible(officer) ? 1 : 0);
   return true;
 }
 
@@ -207,12 +202,6 @@ void tick(double now)
   }
   if (now < g_showUntil && !game::visible(cur))
     game::show(cur);
-  if (g_armAt != 0 && now >= g_armAt)
-  {
-    game::armBasic(cur);
-    g_armAt = 0;
-    core::log("uniform: duty weapons given again after the change");
-  }
   if (game::dead(cur))
   {
     if (g_deadSince == 0)
