@@ -17,7 +17,14 @@ Ped g_clerk;
 Vehicle g_car;
 double g_nextSpawn = 0, g_nextTask = 0;
 bool g_facing = false;
-std::vector<uint64_t> g_models;
+// A patrol car on file: the model and the look (extras and colours) of the car you showed.
+struct Pattern
+{
+  uint64_t model = 0, look = 0;
+  bool hasLook = false;
+};
+std::vector<Pattern> g_models;
+constexpr int kTries = 12;
 
 std::wstring iniPath()
 {
@@ -29,19 +36,29 @@ void saveModels()
   core::Ini ini;
   ini.load(iniPath());
   std::string list;
-  for (uint64_t m : g_models)
-    list += (list.empty() ? "" : ",") + core::fmt("%016llX", (unsigned long long)m);
+  for (const Pattern& m : g_models)
+    list += (list.empty() ? "" : ",") +
+            (m.hasLook ? core::fmt("%016llX:%016llX", (unsigned long long)m.model, (unsigned long long)m.look)
+                       : core::fmt("%016llX", (unsigned long long)m.model));
   ini.set("patrol_car_models", list);
   ini.save(iniPath());
 }
 
-bool addModel(uint64_t m, const char* how)
+bool addModel(uint64_t m, uint64_t look)
 {
-  if (!m || std::find(g_models.begin(), g_models.end(), m) != g_models.end() || g_models.size() >= 8)
+  if (!m || g_models.size() >= 8)
     return false;
-  g_models.push_back(m);
+  for (Pattern& p : g_models)
+    if (p.model == m && (!p.hasLook || p.look == look))
+    {
+      p.look = look, p.hasLook = true;
+      saveModels();
+      return false;
+    }
+  g_models.push_back({m, look, true});
   saveModels();
-  core::log("motor pool: learned patrol car model %016llX (%s)", (unsigned long long)m, how);
+  core::log("motor pool: patrol car on file: model %016llX look %016llX", (unsigned long long)m,
+            (unsigned long long)look);
   return true;
 }
 
@@ -120,20 +137,41 @@ void issueCar()
   }
   if (game::exists(g_car))
     game::removeVehicle(g_car);
-  const uint64_t key = g_models[size_t(core::randInt(0, int(g_models.size()) - 1))];
-  const bool loaded = game::loadModel(key, 5000);
+  const Pattern pick = g_models[size_t(core::randInt(0, int(g_models.size()) - 1))];
+  const uint64_t key = pick.model;
+  if (!game::loadModel(key, 5000))
+  {
+    core::log("motor pool: car model %016llX did not load", (unsigned long long)key);
+    core::notify("Motor pool: the patrol car could not be brought out (see vcpdfr.log).");
+    return;
+  }
+  // The same model comes in civilian and police versions, and the version is chosen when the car is
+  // made: cars that do not look like the one on file go back.
   Vehicle v;
-  const bool made = loaded && game::createVehicle(key, g_carAt, g_carHeading, &v);
+  bool match = false;
+  int tries = 0;
+  for (; tries < kTries && !match; ++tries)
+  {
+    if (game::exists(v))
+      game::removeVehicle(v);
+    if (!game::createVehicle(key, g_carAt, g_carHeading, &v))
+      continue;
+    const uint64_t look = game::vehicleLook(v);
+    match = !pick.hasLook || look == pick.look;
+    core::log("motor pool: try %d look %016llX%s", tries + 1, (unsigned long long)look, match ? " (match)" : "");
+  }
   game::releaseModel(key);
-  core::log("motor pool: car %016llX loaded %d, spawned %d", (unsigned long long)key, loaded ? 1 : 0, made ? 1 : 0);
-  if (!made)
+  if (!game::exists(v))
   {
     core::notify("Motor pool: the patrol car could not be brought out (see vcpdfr.log).");
     return;
   }
   game::keep(v);
   g_car = v;
-  core::notify("Motor pool: your patrol car is ready.");
+  if (match)
+    core::notify("Motor pool: your patrol car is ready.");
+  else
+    core::notify("Motor pool: no police version came out in %d tries, this is the closest we have.", tries);
 }
 }
 
@@ -154,9 +192,14 @@ void load()
     size_t end = list.find(',', at);
     if (end == std::string::npos)
       end = list.size();
-    const uint64_t m = std::strtoull(list.substr(at, end - at).c_str(), nullptr, 16);
-    if (m)
-      g_models.push_back(m);
+    const std::string item = list.substr(at, end - at);
+    Pattern p;
+    p.model = std::strtoull(item.c_str(), nullptr, 16);
+    const size_t colon = item.find(':');
+    if (colon != std::string::npos)
+      p.look = std::strtoull(item.c_str() + colon + 1, nullptr, 16), p.hasLook = true;
+    if (p.model)
+      g_models.push_back(p);
     at = end + 1;
   }
 }
@@ -169,10 +212,13 @@ void useCurrentVehicle()
     core::notify("Sit in the police car you want first.");
     return;
   }
-  if (addModel(game::model(v), "your vehicle"))
-    core::notify("Motor pool: this vehicle is now a patrol car.");
-  else
-    core::notify("Motor pool: this vehicle is already on file (or the list is full).");
+  if (g_models.size() >= 8)
+  {
+    core::notify("Motor pool: the list is full (Forget patrol cars clears it).");
+    return;
+  }
+  addModel(game::model(v), game::vehicleLook(v));
+  core::notify("Motor pool: this vehicle and its look are on file as a patrol car.");
 }
 
 void forgetModels()
