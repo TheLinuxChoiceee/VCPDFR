@@ -1,4 +1,4 @@
-// Motor pool: an officer outside the station hands out a patrol car while you are on duty.
+// Motor pool: an officer outside the station assigns you a patrol car from the lot while you are on duty.
 // GTA VI's police car model names are not known, so you show the mod one: sit in a police car and
 // pick Settings, Use this vehicle as patrol car.
 #include "police.h"
@@ -11,8 +11,6 @@ const char* const kClerkModel = "s_m_x_vb_policeambient_00";
 constexpr float kRange = 2.5f;
 
 Vector3 g_clerkAt{-2614.3f, -3537.4f, 9.3f};
-Vector3 g_carAt{-2610.3f, -3537.4f, 9.3f};
-float g_carHeading = 0.f;
 Ped g_clerk;
 Vehicle g_car;
 double g_nextSpawn = 0, g_nextTask = 0;
@@ -24,7 +22,8 @@ struct Pattern
   bool hasLook = false;
 };
 std::vector<Pattern> g_models;
-constexpr int kTries = 12;
+constexpr float kLotRange = 60.f;
+int g_carBlip = 0;
 
 std::wstring iniPath()
 {
@@ -122,6 +121,8 @@ bool carInUse()
   return game::exists(g_car) && (game::exists(game::driverOf(g_car)) || game::vehicleOf(game::me()) == g_car);
 }
 
+// The game picks civilian or police trim when it makes a car and gives scripts no say in it, so the
+// motor pool assigns one of the police cars parked on the station's lot instead of making one.
 void issueCar()
 {
   if (g_models.empty())
@@ -135,43 +136,37 @@ void issueCar()
     core::notify("Motor pool: your patrol car is still out.");
     return;
   }
-  if (game::exists(g_car))
-    game::removeVehicle(g_car);
-  const Pattern pick = g_models[size_t(core::randInt(0, int(g_models.size()) - 1))];
-  const uint64_t key = pick.model;
-  if (!game::loadModel(key, 5000))
+  Vehicle best;
+  float bestD = kLotRange;
+  for (const Vehicle& v : game::nearbyVehicles(kLotRange + 40.f, 64))
   {
-    core::log("motor pool: car model %016llX did not load", (unsigned long long)key);
-    core::notify("Motor pool: the patrol car could not be brought out (see vcpdfr.log).");
-    return;
-  }
-  // The same model comes in civilian and police versions, and the version is chosen when the car is
-  // made: cars that do not look like the one on file go back.
-  Vehicle v;
-  bool match = false;
-  int tries = 0;
-  for (; tries < kTries && !match; ++tries)
-  {
-    if (game::exists(v))
-      game::removeVehicle(v);
-    if (!game::createVehicle(key, g_carAt, g_carHeading, &v))
+    if (game::exists(game::driverOf(v)) || game::dead(v))
       continue;
-    const uint64_t look = game::vehicleLook(v);
-    match = !pick.hasLook || look == pick.look;
-    core::log("motor pool: try %d look %016llX%s", tries + 1, (unsigned long long)look, match ? " (match)" : "");
+    const uint64_t m = game::model(v);
+    bool known = false;
+    for (const Pattern& p : g_models)
+      known = known || p.model == m;
+    if (!known)
+      continue;
+    const float d = game::dist(game::pos(v), g_clerkAt);
+    if (d < bestD)
+      bestD = d, best = v;
   }
-  game::releaseModel(key);
-  if (!game::exists(v))
+  if (!game::exists(best))
   {
-    core::notify("Motor pool: the patrol car could not be brought out (see vcpdfr.log).");
+    core::log("motor pool: no patrol car parked within %.0f m", kLotRange);
+    core::notify("Motor pool: no patrol car on the lot right now. Try again later.");
     return;
   }
-  game::keep(v);
-  g_car = v;
-  if (match)
-    core::notify("Motor pool: your patrol car is ready.");
-  else
-    core::notify("Motor pool: no police version came out in %d tries, this is the closest we have.", tries);
+  if (game::exists(g_car) && g_car != best)
+    game::release(g_car);
+  g_car = best;
+  game::keep(g_car);
+  VEHICLE::SET_VEHICLE_DOORS_LOCKED(g_car, 1);
+  game::blipRemove(g_carBlip);
+  g_carBlip = game::blipAdd(game::pos(g_car), "blip_style_personal_vehicle", "blip_car");
+  core::log("motor pool: assigned parked car %s, %.0f m from the desk", game::ref(g_car).c_str(), bestD);
+  core::notify("Motor pool: your patrol car is the one parked %.0f m away (marked on the map).", bestD);
 }
 }
 
@@ -181,9 +176,6 @@ void load()
   ini.load(iniPath());
   g_clerkAt = game::vec(ini.getf("motorpool_x", -2614.3f), ini.getf("motorpool_y", -3537.4f),
                         ini.getf("motorpool_z", 9.3f));
-  g_carAt = game::vec(ini.getf("motorpool_car_x", g_clerkAt.x + 4.f), ini.getf("motorpool_car_y", g_clerkAt.y),
-                      ini.getf("motorpool_car_z", g_clerkAt.z));
-  g_carHeading = ini.getf("motorpool_car_heading", 0.f);
   g_models.clear();
   const std::string list = ini.get("patrol_car_models", "");
   size_t at = 0;
@@ -236,6 +228,8 @@ int modelCount()
 void tick(double now)
 {
   keepClerk(now);
+  if (g_carBlip && (!game::exists(g_car) || game::vehicleOf(game::me()) == g_car))
+    game::blipRemove(g_carBlip);
   if (!game::exists(g_clerk) || game::dead(g_clerk) || game::inVehicle(game::me()) ||
       game::distTo(g_clerk) > kRange)
     return;
@@ -250,8 +244,10 @@ void tick(double now)
 void shutdown()
 {
   game::removePed(g_clerk);
-  if (game::exists(g_car) && !carInUse())
-    game::removeVehicle(g_car);
+  // The car belongs to the world: hand it back, never delete it.
+  game::blipRemove(g_carBlip);
+  if (game::exists(g_car))
+    game::release(g_car);
   g_car = Vehicle{};
 }
 }
