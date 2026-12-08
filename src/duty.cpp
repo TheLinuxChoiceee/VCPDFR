@@ -78,6 +78,15 @@ void keepSergeant(Station& s, double now)
   const float d = game::dist(game::pos(game::me()), spot(s));
   if (game::exists(s.sergeant) && !game::dead(s.sergeant))
   {
+    // Turn to face you while you are close (heading 0 is north, growing counter-clockwise).
+    const Vector3 sp = game::pos(s.sergeant), me = game::pos(game::me());
+    if (game::dist(sp, me) < 8.f)
+    {
+      const float want = std::atan2(-(me.x - sp.x), me.y - sp.y) * 57.29578f;
+      float diff = std::fmod(want - game::heading(s.sergeant) + 540.f, 360.f) - 180.f;
+      if (std::fabs(diff) > 15.f)
+        game::setHeading(s.sergeant, want < 0.f ? want + 360.f : want);
+    }
     if (now >= s.nextTask)
     {
       if (!game::visible(s.sergeant))
