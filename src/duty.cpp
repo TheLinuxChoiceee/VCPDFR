@@ -8,6 +8,7 @@ int calloutMinutes = 3;
 namespace
 {
 bool g_on = false;
+std::string g_mapStyle = "blip_style_cop";
 double g_shiftStart = 0, g_nextWanted = 0;
 Stats g_career, g_shift;
 
@@ -46,8 +47,8 @@ void ensureBlips()
 {
   for (Station& s : g_stations)
   {
-    // The police style is blue and stays on the minimap's edge, but the pause map leaves it out;
-    // a second, friendly-style blip shows the station there.
+    // The persistent police style is blue and stays on the minimap's edge, but the pause map
+    // leaves it out; a second blip (style from station_map_style in vcpdfr.ini) shows it there.
     if (!game::blipExists(s.blip))
     {
       s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_cop_persistent", "blip_wanted_star");
@@ -55,8 +56,8 @@ void ensureBlips()
     }
     if (!game::blipExists(s.mapBlip))
     {
-      s.mapBlip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_friendly", "blip_wanted_star");
-      core::log("station map blip for %s: id %d", s.name, s.mapBlip);
+      s.mapBlip = game::blipAdd(game::vec(s.x, s.y, s.z), g_mapStyle.c_str(), "blip_wanted_star");
+      core::log("station map blip for %s: style %s, id %d", s.name, g_mapStyle.c_str(), s.mapBlip);
     }
   }
 }
@@ -125,6 +126,7 @@ void load()
   core::Ini ini;
   ini.load(iniPath());
   ui::setMenuKey(ini.geti("menu_key", VK_F5));
+  g_mapStyle = ini.get("station_map_style", "blip_style_cop");
   autoCallouts = ini.geti("auto_callouts", 1) != 0;
   calloutMinutes = std::max(1, std::min(30, ini.geti("callout_minutes", 3)));
   g_career.arrests = ini.geti("career_arrests", 0);
@@ -139,6 +141,7 @@ void save()
   core::Ini ini;
   ini.load(iniPath());
   ini.seti("menu_key", ui::menuKey());
+  ini.set("station_map_style", g_mapStyle);
   ini.seti("auto_callouts", autoCallouts ? 1 : 0);
   ini.seti("callout_minutes", calloutMinutes);
   ini.seti("career_arrests", g_career.arrests);
