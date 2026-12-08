@@ -401,7 +401,15 @@ void scenario(const Ped& p, uint32_t hash)
 
 void turnToFace(const Ped& p, const Entity& target)
 {
-  TASK::TASK_TURN_PED_TO_FACE_ENTITY(p, target, -1, 0.f, 0.f, 0.f);
+  // The game keeps a standing ped's own heading: set the wanted heading, the entity heading and a turn
+  // task together.
+  const Vector3 a = pos(p), b = pos(target);
+  float want = std::atan2(-(b.x - a.x), b.y - a.y) * 57.29578f;
+  if (want < 0.f)
+    want += 360.f;
+  PED::SET_PED_DESIRED_HEADING(p, want);
+  ENTITY::SET_ENTITY_HEADING(p, want);
+  TASK::TASK_ACHIEVE_HEADING(p, want, 2000);
 }
 
 bool inScenario(const Ped& p)
