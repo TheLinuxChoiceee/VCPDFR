@@ -1,0 +1,73 @@
+#pragma once
+
+#include "core.h"
+#include "natives.h"
+
+namespace game
+{
+Ped me();
+int playerId();
+Vehicle myVehicle();
+
+bool exists(const Entity& e);
+bool isPed(const Entity& e);
+bool isVehicle(const Entity& e);
+bool dead(const Entity& e);
+Vector3 pos(const Entity& e);
+float heading(const Entity& e);
+float speed(const Entity& e);
+Vector3 offset(const Entity& e, float right, float forward, float up);
+uint64_t model(const Entity& e);
+int health(const Entity& e);
+Vector3 vec(float x, float y, float z);
+float dist(Vector3 a, Vector3 b);
+float dist2d(Vector3 a, Vector3 b);
+float distTo(const Entity& e);
+std::string ref(const Entity& e);
+
+void keep(const Entity& e);
+void release(const Entity& e);
+
+bool isHuman(const Ped& p);
+bool isPlayer(const Ped& p);
+bool isCop(const Ped& p);
+bool inVehicle(const Ped& p);
+Vehicle vehicleOf(const Ped& p);
+Ped driverOf(const Vehicle& v);
+bool seatFree(const Vehicle& v, int seat);
+bool seatIn(const Ped& p, const Vehicle& v, int seat);
+bool fleeing(const Ped& p);
+bool damagedBy(const Entity& victim, const Entity& attacker);
+
+void ignoreWorld(const Ped& p, bool on);
+void clearTasks(const Ped& p, bool immediately);
+void standStill(const Ped& p, int ms);
+void fight(const Ped& p, const Ped& target);
+void follow(const Ped& p, const Ped& leader, Vector3 off, float pace);
+void leaveVehicle(const Ped& p);
+void flee(const Ped& p, const Ped& from);
+void handsUp(const Ped& p, const Ped& facing, int ms);
+void cuff(const Ped& p);
+bool cuffed(const Ped& p);
+void uncuff(const Ped& p);
+void armBasic(const Ped& p);
+void setAccuracy(const Ped& p, int accuracy);
+bool removePed(Entity& p);
+void haltVehicle(const Vehicle& v, const Ped& driver);
+
+Entity aimedAt();
+std::vector<Ped> nearbyPeds(float radius, int max);
+std::vector<Vehicle> nearbyVehicles(float radius, int max);
+
+void neverWanted(bool on);
+
+void blipRegistry(volatile LONG* slots, int count);
+void removeLeftoverBlips();
+int blipAdd(Vector3 at, const char* style, const char* icon);
+void blipMove(int blip, Vector3 at);
+bool blipExists(int blip);
+void blipRemove(int& blip);
+
+bool keyDown(int vk);
+bool gameFocused();
+}

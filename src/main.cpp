@@ -1,0 +1,264 @@
+#include "police.h"
+
+HMODULE g_module = nullptr;
+
+namespace
+{
+// The game can load a plugin twice (straight from mods and as ViceHook's reloadable copy).
+// All copies share this block: the newest copy that started owns the game, the others idle.
+struct Shared
+{
+  volatile LONGLONG owner;
+  volatile LONG blips[64];
+};
+Shared* g_shared = nullptr;
+HANDLE g_mapping = nullptr;
+LONGLONG g_token = 0;
+
+bool attach()
+{
+  wchar_t name[64];
+  swprintf(name, 64, L"Local\\VCPDFR.Shared.%lu", GetCurrentProcessId());
+  g_mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Shared), name);
+  if (!g_mapping)
+    return false;
+  g_shared = static_cast<Shared*>(MapViewOfFile(g_mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Shared)));
+  return g_shared != nullptr;
+}
+
+bool owner()
+{
+  return g_shared && g_shared->owner == g_token;
+}
+
+void shutdownWorld()
+{
+  callouts::clear();
+  backup::clear();
+  contacts::clearAll();
+  if (duty::on())
+    duty::set(false);
+}
+
+void openCustodyList()
+{
+  ui::push({"In custody", [](ui::Items& items) {
+              const std::vector<Ped> list = contacts::custody();
+              if (list.empty())
+                items.push_back(ui::info("Nobody is in custody", [] {
+                  return std::string();
+                }));
+              for (const Ped& p : list)
+                items.push_back(ui::link(persona::name(p), "Open this suspect's actions.", [p] {
+                  contacts::openFor(p);
+                }));
+            }});
+}
+
+void openReport()
+{
+  ui::push({"Shift report", [](ui::Items& items) {
+              const duty::Stats& s = duty::shift();
+              const duty::Stats& c = duty::career();
+              items.push_back(ui::section("This shift"));
+              items.push_back(ui::info("Time on duty", [] {
+                return duty::shiftTime();
+              }));
+              items.push_back(ui::info("Arrests", [s] {
+                return std::to_string(s.arrests);
+              }));
+              items.push_back(ui::info("Citations", [s] {
+                return std::to_string(s.citations);
+              }));
+              items.push_back(ui::info("Calls handled", [s] {
+                return std::to_string(s.callouts);
+              }));
+              items.push_back(ui::info("People stopped", [s] {
+                return std::to_string(s.stops);
+              }));
+              items.push_back(ui::section("Career"));
+              items.push_back(ui::info("Shifts", [c] {
+                return std::to_string(c.shifts);
+              }));
+              items.push_back(ui::info("Arrests", [c] {
+                return std::to_string(c.arrests);
+              }));
+              items.push_back(ui::info("Citations", [c] {
+                return std::to_string(c.citations);
+              }));
+              items.push_back(ui::info("Calls handled", [c] {
+                return std::to_string(c.callouts);
+              }));
+            }});
+}
+
+void openSettings()
+{
+  ui::push({"Settings", [](ui::Items& items) {
+              items.push_back(ui::toggle("Automatic callouts", &duty::autoCallouts,
+                                         "Dispatch sends you calls on its own while you are on duty.", [] {
+                                           duty::save();
+                                         }));
+              items.push_back(ui::number("Time between callouts", &duty::calloutMinutes, 1, 30, 1, " min",
+                                         "Roughly how long dispatch waits between calls.", [] {
+                                           duty::save();
+                                         }));
+              items.push_back(ui::info(
+                  "Menu key",
+                  [] {
+                    return ui::keyName(ui::menuKey());
+                  },
+                  "Change menu_key in mods\\vcpdfr\\vcpdfr.ini (a Windows virtual-key code)."));
+              items.push_back(ui::info("Version", [] {
+                return std::string(VCPDFR_VERSION);
+              }));
+            }});
+}
+
+void buildRoot(ui::Items& items)
+{
+  if (!duty::on())
+  {
+    items.push_back(ui::action("Go on duty", "Start your shift: dispatch sends you calls and you can stop people.",
+                               [] {
+                                 duty::set(true);
+                               }));
+    items.push_back(ui::link("Shift report", "Your career statistics.", openReport));
+    items.push_back(ui::link("Settings", "Callouts and keys.", openSettings));
+    return;
+  }
+
+  callouts::addRows(items);
+
+  items.push_back(ui::section("Patrol"));
+  const Ped target = contacts::interactionTarget();
+  if (target.valid())
+    items.push_back(ui::link(
+        core::fmt("Interact: %s", persona::name(target).c_str()),
+        game::inVehicle(target) ? "The driver in front of you." : "The person you are aiming at or facing.",
+        [target] {
+          contacts::openFor(target);
+        }));
+  else
+    items.push_back(ui::info("Interact", [] {
+      return std::string("nobody near");
+    }, "Face a person, aim at them, or drive behind a car to interact."));
+  if (contacts::custodyCount() > 0)
+    items.push_back(ui::link(core::fmt("In custody (%d)", contacts::custodyCount()),
+                             "Suspects you have arrested.", openCustodyList));
+  if (backup::count() < 3)
+    items.push_back(ui::action("Request backup", "Nearby officers join you and help with hostile suspects.", [] {
+      backup::request();
+    }));
+  if (backup::count() > 0)
+    items.push_back(ui::action(core::fmt("Release backup (%d)", backup::count()),
+                               "Send your backup officers back on patrol.", [] {
+                                 backup::dismiss();
+                               }));
+
+  items.push_back(ui::section("Shift"));
+  items.push_back(ui::link("Shift report", "Arrests, citations and calls.", openReport));
+  items.push_back(ui::link("Settings", "Callouts and keys.", openSettings));
+  items.push_back(ui::action("Go off duty", "End your shift.", [] {
+    duty::set(false);
+  }));
+}
+
+void drawHud()
+{
+  if (!duty::on())
+    return;
+  std::vector<std::pair<std::string, uint32_t>> lines;
+  lines.push_back({core::fmt("VCPDFR  ON DUTY  %s", duty::shiftTime().c_str()), ui::kBlue});
+  uint32_t color = ui::kWhite;
+  const std::string call = callouts::hudLine(&color);
+  if (!call.empty())
+    lines.push_back({call, color});
+  const int held = contacts::custodyCount(), units = backup::count();
+  if (held || units)
+    lines.push_back({core::fmt("Custody: %d   Backup: %d", held, units), ui::kGrey});
+  ui::panel(0.39f, 0.012f, 0.22f, lines, 0.018f);
+}
+
+void scriptMain()
+{
+  if (!g_shared && !attach())
+  {
+    core::log("could not create the shared block: this copy does nothing");
+    for (;;)
+      WAIT(1000);
+  }
+  InterlockedExchange64(&g_shared->owner, g_token);
+  game::blipRegistry(g_shared->blips, 64);
+
+  bool running = false;
+  for (;;)
+  {
+    if (!owner())
+    {
+      if (running)
+      {
+        core::log("another VCPDFR copy took over: this copy stops");
+        shutdownWorld();
+        ui::close();
+        running = false;
+      }
+      if (g_shared->owner == 0)
+        InterlockedCompareExchange64(&g_shared->owner, g_token, 0);
+      WAIT(250);
+      continue;
+    }
+    if (!running)
+    {
+      running = true;
+      game::removeLeftoverBlips();
+      duty::load();
+      ui::open({"Main", buildRoot});
+      ui::close();
+      core::log("v%s ready (game %u, ViceHook %06X): %s opens the menu", VCPDFR_VERSION, getGameVersion(),
+                getHookVersion(), ui::keyName(ui::menuKey()).c_str());
+      core::notify("VCPDFR %s ready: %s opens the police menu", VCPDFR_VERSION,
+                   ui::keyName(ui::menuKey()).c_str());
+    }
+
+    const double now = core::now();
+    if (game::exists(game::me()))
+    {
+      duty::tick(now);
+      contacts::tick(now);
+      callouts::tick(now);
+      backup::tick(now);
+    }
+    ui::tick(now);
+    drawHud();
+    WAIT(0);
+  }
+}
+}
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
+{
+  switch (reason)
+  {
+  case DLL_PROCESS_ATTACH:
+    g_module = module;
+    g_token = LONGLONG(reinterpret_cast<uintptr_t>(module));
+    DisableThreadLibraryCalls(module);
+    if (attach())
+      game::blipRegistry(g_shared->blips, 64);
+    scriptRegister(module, scriptMain);
+    break;
+  case DLL_PROCESS_DETACH:
+    if (g_shared)
+    {
+      InterlockedCompareExchange64(&g_shared->owner, 0, g_token);
+      UnmapViewOfFile(g_shared);
+      g_shared = nullptr;
+    }
+    if (g_mapping)
+      CloseHandle(g_mapping);
+    scriptUnregister(module);
+    break;
+  }
+  return TRUE;
+}
