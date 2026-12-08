@@ -15,7 +15,7 @@ struct Station
 {
   const char* name;
   float x, y, z;
-  int blip = 0;
+  int blip = 0, mapBlip = 0;
   Ped sergeant;
   double nextSpawn = 0, nextTask = 0;
 };
@@ -45,11 +45,20 @@ const Station* nearest(float* distance)
 void ensureBlips()
 {
   for (Station& s : g_stations)
+  {
+    // The police style is blue and stays on the minimap's edge, but the pause map leaves it out;
+    // a second, friendly-style blip shows the station there.
     if (!game::blipExists(s.blip))
     {
-      s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_store", "blip_wanted_star");
-      core::log("station blip for %s: id %d, exists %d", s.name, s.blip, game::blipExists(s.blip) ? 1 : 0);
+      s.blip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_cop_persistent", "blip_wanted_star");
+      core::log("station minimap blip for %s: id %d", s.name, s.blip);
     }
+    if (!game::blipExists(s.mapBlip))
+    {
+      s.mapBlip = game::blipAdd(game::vec(s.x, s.y, s.z), "blip_style_friendly", "blip_wanted_star");
+      core::log("station map blip for %s: id %d", s.name, s.mapBlip);
+    }
+  }
 }
 
 Vector3 spot(const Station& s)
@@ -249,6 +258,7 @@ void shutdown()
   for (Station& s : g_stations)
   {
     game::blipRemove(s.blip);
+    game::blipRemove(s.mapBlip);
     game::removePed(s.sergeant);
   }
   game::neverWanted(false);
