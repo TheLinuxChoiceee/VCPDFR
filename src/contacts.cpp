@@ -245,8 +245,10 @@ void release(const Ped& p, bool cited)
 {
   Contact* c = find(p);
   if (c && c->cuffed)
+  {
     game::uncuff(p);
     game::showCuffs(p, false);
+  }
   if (game::exists(p))
   {
     if (seatedIn(p, g_lastVehicle))
