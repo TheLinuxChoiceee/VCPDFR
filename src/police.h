@@ -100,6 +100,12 @@ void tick(double now);
 ui::Page picker(std::function<void()> done);
 }
 
+namespace armory
+{
+// Gives the duty loadout through the game's inventory; returns how many weapons were given.
+int equip(const Ped& p);
+}
+
 namespace backup
 {
 void request();

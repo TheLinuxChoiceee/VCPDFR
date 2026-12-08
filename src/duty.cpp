@@ -180,6 +180,8 @@ void set(bool want)
     game::storyPaused(true);
     core::notify("Sergeant: Morning, officer. You're on the board at %s. Stay safe out there.",
                  stationName().c_str());
+    const int n = armory::equip(game::me());
+    core::notify(n > 0 ? "Duty weapons issued: %d." : "No duty weapons could be issued (see vcpdfr.log).", n);
   }
   else
   {
