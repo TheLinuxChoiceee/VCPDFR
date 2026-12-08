@@ -273,11 +273,37 @@ void scriptMain()
 }
 }
 
+// Loader steps go straight to vcpdfr.log (no ViceHook calls under the loader lock), so a crash
+// during a reload shows how far this plugin got.
+void loaderNote(HMODULE module, const char* what)
+{
+  wchar_t path[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(module, path, MAX_PATH);
+  if (!n || n >= MAX_PATH)
+    return;
+  std::wstring file(path, n);
+  file = file.substr(0, file.find_last_of(L"\\/") + 1) + L"vcpdfr\\vcpdfr.log";
+  HANDLE h = CreateFileW(file.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+                         FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE)
+    return;
+  SYSTEMTIME t;
+  GetLocalTime(&t);
+  char line[160];
+  const int len = snprintf(line, sizeof(line), "[%02d:%02d:%02d.%03d] loader: %s (module %p)\r\n", t.wHour,
+                           t.wMinute, t.wSecond, t.wMilliseconds, what, static_cast<void*>(module));
+  DWORD written = 0;
+  if (len > 0)
+    WriteFile(h, line, DWORD(len), &written, nullptr);
+  CloseHandle(h);
+}
+
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
 {
   switch (reason)
   {
   case DLL_PROCESS_ATTACH:
+    loaderNote(module, "loading");
     g_module = module;
     g_token = LONGLONG(reinterpret_cast<uintptr_t>(module));
     DisableThreadLibraryCalls(module);
@@ -288,11 +314,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
     }
     scriptRegister(module, scriptMain);
     keyboardHandlerRegister(ui::onKeyboard);
+    loaderNote(module, "loaded");
     break;
   case DLL_PROCESS_DETACH:
-    // ViceHook frees the module on reload (Insert): it must not call into it afterwards.
-    keyboardHandlerUnregister(ui::onKeyboard);
-    scriptUnregister(module);
+    loaderNote(module, "unloading");
     if (g_shared)
     {
       InterlockedCompareExchange64(&g_shared->owner, 0, g_token);
@@ -303,6 +328,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
       CloseHandle(g_mapping);
     keyboardHandlerUnregister(ui::onKeyboard);
     scriptUnregister(module);
+    loaderNote(module, "unloaded");
     break;
   }
   return TRUE;
